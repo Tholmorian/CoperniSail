@@ -1432,19 +1432,11 @@ def GetUserInput(boat_data):
     boat_data["tack"]=st.session_state.get("tack", "stopped")
     return boat_data
 
-waypoints=GetWaypoint()
-if "boat_key" in st.session_state:
-    BoatData=GetMyBoat(st.session_state.boat_key)
-    st.session_state.boat_name=BoatData["boat_name"]
-    st.session_state.skipper_name=BoatData["skipper_name"]
-    st.session_state.heading_target=float(BoatData["heading_target"])
-    st.session_state.tack=BoatData["tack"]            
-    st.session_state.information=BoatData["information"]   
-    st.session_state.oldKey=st.session_state.boat_key
-    print(f'DEBUG: BoatData loaded {st.session_state.boat_key}', flush=True)
-else:
-    BoatData = MakeBoat("0",waypoints)
-    print("DEBUG: New boat 0 created", flush=True)
+if "waypoints" not in st.session_state:
+    st.session_state.waypoints = =GetWaypoint()
+    waypoints=st.session_state.waypoints
+if "BoatData" not in st.session_state:
+    st.session_state.BoatData = MakeBoat("0", waypoints)
 AisData={}
 print("DEBUG: Init done", flush=True)
 if "firstLoop" not in st.session_state:
@@ -1453,8 +1445,10 @@ if "oldKey" not in st.session_state:
     st.session_state.oldKey = "0"
 
 @st.fragment(run_every="60s")
-def MainLoop(BoatData,waypoints):
+def MainLoop():
     print("DEBUG: MainLoop start", flush=True)
+    waypoints=st.session_state.waypoints
+    BoatData = st.session_state.BoatData
     if not st.session_state.firstLoop:
         BoatData = GetUserInput(BoatData)
         print('DEBUG: GetUserInput(BoatData) done', flush=True)
@@ -1536,6 +1530,7 @@ def MainLoop(BoatData,waypoints):
 
     DrawInterface(BoatData, AisData, waypoints)
     st.session_state.firstLoop = False
+    st.session_state.BoatData=BoatData
     return
-
-MainLoop(BoatData, waypoints)
+    
+MainLoop()

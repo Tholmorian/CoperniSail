@@ -1433,7 +1433,7 @@ def GetUserInput(boat_data):
     return boat_data
 
 if "waypoints" not in st.session_state:
-    st.session_state.waypoints = =GetWaypoint()
+    st.session_state.waypoints =GetWaypoint()
     waypoints=st.session_state.waypoints
 if "BoatData" not in st.session_state:
     st.session_state.BoatData = MakeBoat("0", waypoints)

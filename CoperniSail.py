@@ -342,15 +342,15 @@ def CheckAground(latitude, longitude):
 
 def DrawBoatTriangle(latitude, longitude, length, heading):
   #"""Calculates the 3 vertices of a triangle centered at the boat's position,
-  #scaled to the given length with a width of 1/4 of the length,
+  #scaled to the given length with a width of 1/3 of the length,
   #and oriented according to the heading (in degrees).
   #Returns a dictionary with keys 'latitude' and 'longitude',
   #each containing a list of 3 values [bow, port, starboard].
   #"""
   if not length or length <= 0:
     length = 20.0  # Default fallback length in meters
-  # Width is 1/4 of the boat length as requested
-  beam = length / 4.0
+  # Width is 1/3 of the boat length as requested
+  beam = length / 3.0
   if heading is None:
     heading = 0.0
   theta = math.radians(heading)

@@ -324,7 +324,7 @@ def GetAisData(latitude,longitude):
       coords = vessel.get("geometry", {}).get("coordinates", [None, None])
       AisData["latitude"].append(coords[1])
       AisData["longitude"].append(coords[0])
-      AisData["speed"].append(float(props.get("sog", 0))*1.944)
+      AisData["speed"].append(float(props.get("sog", 0))/1.944)
       AisData["heading"].append(props.get("cog", 0))
       AisData["update_time"].append(props.get("seen"))
       AisData["length"].append(props.get("length"))
@@ -1252,7 +1252,7 @@ def DrawInterface(boat_data, AIS_data,waypoints):
                 tooltip = (
                     f"Name: {html.escape(str(ais_name))}<br>"
                     f"Length: {ais_length:.1f} m<br>"
-                    f"Speed: {ais_speed / 1.943844:.1f} knots"
+                    f"Speed: {ais_speed * 1.943844:.1f} knots"
                 )
 
                 folium.Polygon(

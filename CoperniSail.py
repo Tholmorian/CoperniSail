@@ -393,7 +393,7 @@ def DrawBoatTriangle(latitude, longitude, length, heading):
   }
 
 
-def CheckColision(boat_data, AIS_data):
+def CheckCollision(boat_data, AIS_data):
   """Verifies collision between the current boat and the closest boat in AIS_data.
 
   AIS_data is a dictionary of lists (e.g., 'latitude', 'longitude', 'Length',
@@ -1472,6 +1472,7 @@ def MainLoop():
         BoatData["information"]="Boat key not valid"
         print(f'DEBUG: BoatData["boat_key"] {key} NOT valid', flush=True)
     AisData= GetAisData(BoatData["latitude"],BoatData["longitude"])
+    print(f"DEBUG: AisData: {AisData}", flush=True)  
     if datetime.now(timezone.utc) - datetime.fromisoformat(BoatData.get("meteo_update_time")) < timedelta(minutes=10):
         print("", flush=True)
     else:
@@ -1486,13 +1487,14 @@ def MainLoop():
     while datetime.now(timezone.utc) - datetime.fromisoformat(BoatData.get("last_update_time")) >= timedelta(seconds=10):
         newTime= (datetime.fromisoformat(BoatData["last_update_time"])+timedelta(seconds=10))
         BoatData, AisData=SimulateMovement(newTime.isoformat(), BoatData, AisData)
-        colision=CheckColision(BoatData, AisData)
-        if len(colision)>0:
+        collision=CheckCollision(BoatData, AisData)
+        if len(collision)>0:
             print("DEBUG: Collision detected", flush=True)  
-            BoatData["information"]="Collision with "+AisData["boat_name"][colision]
+            BoatData["information"]="Collision with "+AisData["boat_name"][collision]
             BoatData["latitude"]=waypoints["latitude"][0]
             BoatData["longitude"]=waypoints["longitude"][0]
             BoatData["tack"]="stopped"
+            st.session_state.tack=BoatData["tack"] 
             BoatData["last_waypoint"]=0
         if CheckAground(BoatData["latitude"],BoatData["longitude"]):
             print("DEBUG: Aground detected", flush=True)  
@@ -1500,6 +1502,7 @@ def MainLoop():
             BoatData["latitude"]=waypoints["latitude"][0]
             BoatData["longitude"]=waypoints["longitude"][0]
             BoatData["tack"]="stopped"
+            st.session_state.tack=BoatData["tack"] 
             BoatData["last_waypoint"]=0        
         waypoint=CheckWaypoint(BoatData["latitude"],BoatData["longitude"],waypoints)
         if (waypoint==0) and (int(BoatData["last_waypoint"])==0):
@@ -1523,6 +1526,7 @@ def MainLoop():
             BoatData["latitude"]=waypoints["latitude"][0]
             BoatData["longitude"]=waypoints["longitude"][0]
             BoatData["tack"]="stopped"
+            st.session_state.tack=BoatData["tack"] 
             BoatData["last_waypoint"]=0   
     if ValidKey(key):
         SaveBoat(BoatData)

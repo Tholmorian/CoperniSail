@@ -1490,7 +1490,7 @@ def MainLoop():
         collision=CheckCollision(BoatData, AisData)
         if len(collision)>0:
             print("DEBUG: Collision detected", flush=True)  
-            BoatData["information"]="Collision with "+AisData["boat_name"][collision]
+            BoatData["information"]="Collision with "+AisData["name"][collision]
             BoatData["latitude"]=waypoints["latitude"][0]
             BoatData["longitude"]=waypoints["longitude"][0]
             BoatData["tack"]="stopped"

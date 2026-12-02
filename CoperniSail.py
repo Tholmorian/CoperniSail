@@ -324,7 +324,7 @@ def GetAisData(latitude,longitude):
       coords = vessel.get("geometry", {}).get("coordinates", [None, None])
       AisData["latitude"].append(coords[1])
       AisData["longitude"].append(coords[0])
-      AisData["speed"].append(props.get("sog", 0))
+      AisData["speed"].append(float(props.get("sog", 0))*1.944)
       AisData["heading"].append(props.get("cog", 0))
       AisData["update_time"].append(props.get("seen"))
       AisData["length"].append(props.get("length"))

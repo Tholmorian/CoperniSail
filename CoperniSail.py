@@ -1437,6 +1437,10 @@ if "waypoints" not in st.session_state:
     waypoints=st.session_state.waypoints
 if "BoatData" not in st.session_state:
     st.session_state.BoatData = MakeBoat("0", waypoints)
+if "boat_key" in st.session_state:
+    if ValidKey(st.session_state.boat_key):
+        st.session_state.BoatData=GetMyBoat(st.session_state.boat_key)
+    st.session_state.BoatData = GetUserInput(st.session_state.BoatData)
 AisData={}
 print("DEBUG: Init done", flush=True)
 if "firstLoop" not in st.session_state:
@@ -1472,7 +1476,6 @@ def MainLoop():
         BoatData["information"]="Boat key not valid"
         print(f'DEBUG: BoatData["boat_key"] {key} NOT valid', flush=True)
     AisData= GetAisData(BoatData["latitude"],BoatData["longitude"])
-    print(f"DEBUG: AisData: {AisData}", flush=True)  
     if datetime.now(timezone.utc) - datetime.fromisoformat(BoatData.get("meteo_update_time")) < timedelta(minutes=10):
         print("", flush=True)
     else:
@@ -1489,8 +1492,9 @@ def MainLoop():
         BoatData, AisData=SimulateMovement(newTime.isoformat(), BoatData, AisData)
         collision=CheckCollision(BoatData, AisData)
         if len(collision)>0:
-            print("DEBUG: Collision detected", flush=True)  
-            BoatData["information"]="Collision with "+AisData["name"][collision]
+            print(f"DEBUG: Collision detected with boat {collision}", flush=True)
+            print(f"DEBUG: Collision detected with boat {AisData}", flush=True)
+            print(f"DEBUG: Collision detected with boat {AisData["name"]}", flush=True)
             BoatData["latitude"]=waypoints["latitude"][0]
             BoatData["longitude"]=waypoints["longitude"][0]
             BoatData["tack"]="stopped"

@@ -1,23 +1,156 @@
-from datetime import datetime, timezone, timedelta
-import json
-import math
-import html
-import os
-import copernicusmarine
-import requests
-import folium
+import random
+import string
+import hashlib
+import streamlit as st
+import hashlib
+import hmac
 from firebase_admin import credentials, firestore
 import firebase_admin
+import requests
 import numpy as np
-import streamlit as st
-from streamlit_folium import st_folium
+import copernicusmarine
+import os
+import math
+from datetime import datetime, timedelta, timezone
+import json
 from roaring_landmask import RoaringLandmask
+import html
+import folium
+from streamlit_folium import st_folium
+import logging
 
-st.set_page_config(layout="wide")
+def GenerateKey():
+    # 1. Generate 8 random characters (capital letters and numbers) [1]
+    charset = string.ascii_uppercase + string.digits
+    random_chars = ''.join(random.choices(charset, k=8))
 
-# Initialize the Firestore client pointing to your named database
+    # 2. Retrieve the secret key under [KeyTester] secret_key [1]
+    secret_key = st.secrets["KeyTester"]["secret_key"]
+
+    # 3. Encode the 8 characters with the secret key into capital letters/numbers [1]
+    hash_input = (random_chars + secret_key).encode('utf-8')
+    digest = hashlib.sha256(hash_input).hexdigest().upper()
+    encoded_chars = digest[:8]  # Extract 8 encoded characters
+
+    # 4. Interlace the random and encoded characters [1]
+    interlaced_key = ''.join(r + e for r, e in zip(random_chars, encoded_chars))
+
+    return interlaced_key
+
+def ValidKey(key: str) -> bool:
+    """
+    Validates a boat key according to the project specifications.
+    Returns True if the key is valid, False otherwise.
+    """
+    # 1. Sanitize input and verify basic formatting (16 uppercase alphanumeric characters)
+    if not isinstance(key, str):
+        return False
+
+    key = key.strip().upper()
+    if len(key) != 16 or not key.isalnum():
+        return False
+
+    # 2. De-interlace the key into random characters (even indices) and encoded characters (odd indices)
+    random_chars = "".join(key[i] for i in range(0, 16, 2))
+    provided_encoded = "".join(key[i] for i in range(1, 16, 2))
+
+    try:
+        # 3. Retrieve the secret key from Streamlit secrets [KeyTester]
+        secret_key = st.secrets["KeyTester"]["secret_key"]
+    except Exception:
+        return False
+
+    # 4. Re-calculate the expected 8 encoded characters
+    hash_input = (random_chars + secret_key).encode('utf-8')
+    expected_encoded = hashlib.sha256(hash_input).hexdigest().upper()[:8]
+
+    # 5. Constant-time comparison to verify validity
+    return hmac.compare_digest(provided_encoded, expected_encoded)
+
+def MakeBoat(key: str, waypoints: dict) -> dict:
+    """
+    Returns a boat_data dictionary initialized with default values according to the project specification.
+    """
+    # Creation time in UTC ISO format
+    now_utc = datetime.now(timezone.utc)
+    now_iso = now_utc.isoformat()
+    # Meteo update time defaults to creation time minus 1h
+    meteo_iso = (now_utc - timedelta(hours=1)).isoformat()
+
+    # Departure waypoint default location (waypoint number 1)
+    start_lat = 50.97
+    start_lon = 1.83
+
+    # Extract latitude/longitude from waypoints if provided
+    if isinstance(waypoints, dict):
+        if 'latitude' in waypoints and 'longitude' in waypoints and len(waypoints['latitude']) > 0:
+            start_lat = waypoints['latitude'][0]
+            start_lon = waypoints['longitude'][0]
+
+    # Build dictionary with default values specified in project documentation
+    boat_data = {
+        "boat_key": key,
+        "boat_name": "x",
+        "skipper_name": "x",
+        "last_update_time": now_iso,
+        "latitude": float(start_lat),
+        "longitude": float(start_lon),
+        "heading": 0,
+        "heading_target": 0,
+        "true_heading": 0,
+        "true_speed": 0,
+        "tack": "stopped",
+        "min_wind_angle": 50,
+        "max_wind_angle": 180,
+        "speed": 0,
+        "best_time_to_arrival": 0,
+        "start_time": now_iso,
+        "meteo_update_time": meteo_iso,
+        "wind_speed": 0,
+        "wind_direction": 0,
+        "current_speed": 0,
+        "current_direction": 0,
+        "information": "Welcome on board",
+        "last_waypoint": 0
+    }
+
+    return boat_data
+
+
+
+def GetWaypoint() -> dict:
+    """
+    Reads 'waypoints.json' and returns a dictionary of lists:
+    {
+        'number': [1, 2, ...],
+        'latitude': [50.97, 51.11, ...],
+        'longitude': [1.83, 1.31, ...],
+        'radius': [0.5, 0.5, ...]
+    }
+    """
+    with open('waypoints.json', 'r', encoding='utf-8') as file:
+        waypoints_list = json.load(file)
+
+    # Initialize the dictionary with empty lists for each field
+    waypoints_dict = {
+        'number': [],
+        'latitude': [],
+        'longitude': [],
+        'radius': []
+    }
+
+    # Iterate over the list of dictionaries and populate the lists
+    for wp in waypoints_list:
+        waypoints_dict['number'].append(wp['number'])
+        waypoints_dict['latitude'].append(wp['latitude'])
+        waypoints_dict['longitude'].append(wp['longitude'])
+        waypoints_dict['radius'].append(wp['radius'])
+
+    return waypoints_dict
+
 @st.cache_resource
-def get_firestore_client():
+def GetFirestoreClient():
+  """Initializes and returns the Firestore client using Streamlit secrets."""
   if not firebase_admin._apps:
     secret_source = st.secrets.get("Firestore", st.secrets)
     cred_dict = dict(secret_source)
@@ -25,224 +158,107 @@ def get_firestore_client():
       cred_dict["private_key"] = cred_dict["private_key"].replace("\\n", "\n")
     cred = credentials.Certificate(cred_dict)
     firebase_admin.initialize_app(cred)
-  
-  # Pass your database name here!
+
+  # Connect to your named database
   return firestore.client(database_id="copernisail-boat-data")
 
-db = get_firestore_client()
+def SaveBoat(boat_data: dict) -> None:
+    """
+    Saves the boat defined in the dictionary boat_data into the Firestore database.
+    Uses credentials stored under [Firestore] in Streamlit secrets.
+    """
+    # 1. Initialize Firestore client using secrets stored under [Firestore]
+    db = GetFirestoreClient()
+    
+    # 2. Extract the boat_key to use as the document ID
+    boat_key = boat_data.get("boat_key")
+    if not boat_key:
+        raise ValueError("boat_data must contain a valid 'boat_key'.")
 
-# Point to your collection and document inside that database
-STATE_DOC_REF = db.collection("sim_state").document("current")
-
-
-# Load the landmask once and reuse it across Streamlit reruns.
-@st.cache_resource
-def get_landmask():
-  return RoaringLandmask.new()
-
-
-def is_on_land(latitude, longitude):
-  # roaring-landmask expects longitude first, then latitude.
-  return get_landmask().contains(float(longitude), float(latitude))
-
-
-def save_heading_change():
-  """Persist an edited heading immediately so the next loop uses it."""
-  try:
-    heading = int(float(st.session_state["heading_widget"])) % 360
-    st.session_state["SIM_HEADING"] = heading
-    st.session_state["heading_widget"] = heading
-    STATE_DOC_REF.update({"SIM_HEADING": heading})
-    print(f"Boat heading manually changed to {heading}°.", flush=True)
-  except Exception as e:
-    st.error(f"Could not save heading to Firestore: {e}")
-    print(f"ERROR: Could not save heading to Firestore: {e}", flush=True)
+    # 3. Save or update the document in the 'sim_state' collection
+    db.collection("sim_state").document(boat_key).set(boat_data)
 
 
-def reset_simulated_boat(reason, now=None):
-  """Reset the simulated boat to its default position and log the reason."""
-  if now is None:
-    now = datetime.now(timezone.utc)
 
-  st.session_state["SIM_LATITUDE"] = default_state["SIM_LATITUDE"]
-  st.session_state["SIM_LONGITUDE"] = default_state["SIM_LONGITUDE"]
-  st.session_state["SIM_SPEED"] = 0.0
-  st.session_state["SIM_LAST_UPDATE"] = now
-  print(
-      f"WARNING: Simulated boat was detected on land ({reason}). "
-      f"Position reset to {default_state['SIM_LATITUDE']:.5f}, "
-      f"{default_state['SIM_LONGITUDE']:.5f}.",
-      flush=True,
+
+def GetMyBoat(key):
+  """Query the data of the boat with `key` in the Firestore database.
+
+  Updates its last_update_time to now and returns a dictionary with the
+  boat_data.
+  """
+  db = GetFirestoreClient()
+
+  # Reference to the specific boat document by its key
+  # (Adjust "boats" if your collection has a different name)
+  doc_ref = db.collection("sim_state").document(key)
+
+  doc = doc_ref.get()
+
+  if not doc.exists:
+    st.warning(f"No boat found with key: {key}")
+    return None
+
+  # Get the existing boat data as a dictionary
+  boat_data = doc.to_dict()
+
+  # Update last_update_time to current UTC time
+  now_iso = datetime.now(timezone.utc).isoformat()
+  doc_ref.update({"last_update_time": now_iso})
+
+  return boat_data
+
+
+
+def GetLastBoat():
+  """Query the data of the boat with the oldest last_update_time in the
+
+  Firestore database. Update its last_update_time to now in UTC ISO format.
+  Uses the secrets under [firestore] to login. Returns a dictionary with the
+  boat_data.
+  """
+  db = GetFirestoreClient()  # Uses your cached Firestore connection with [firestore] secrets
+
+  # Query the boats collection to find the boat with the oldest last_update_time
+  query = (
+      db.collection("sim_state")
+      .order_by("last_update_time", direction=firestore.Query.ASCENDING)
+      .limit(1)
   )
+  docs = list(query.stream())
 
-# Default simulation state
-default_state = {
-    "SIM_LATITUDE": 50.97,
-    "SIM_LONGITUDE": 1.83,
-    "SIM_HEADING": 270,
-    "SIM_SPEED": 0.0,
-    "SIM_LENGTH": 25.0,
-    "SIM_BEAM": 6.0,
-    "SIM_LAST_UPDATE": datetime.now(timezone.utc).isoformat(),
-}
+  if not docs:
+    return None
 
-# 2. Initialize Session State securely from Firestore
-if "initialized" not in st.session_state:
-  try:
-    doc = STATE_DOC_REF.get()
-    if doc.exists:
-      saved_state = doc.to_dict()
-      for k, v in saved_state.items():
-        st.session_state[k] = v
-  except Exception as e:
-    st.warning(f"Could not load state from Firestore: {e}")
-  st.session_state["initialized"] = True
+  # Get the oldest document and its data
+  doc = docs[0]
+  boat_data = doc.to_dict()
 
-# Ensure any missing keys get default values safely
-for k, v in default_state.items():
-  if k not in st.session_state:
-    st.session_state[k] = v
+  # Generate current UTC time in ISO format string
+  now_iso = datetime.now(timezone.utc).isoformat()
 
-if isinstance(st.session_state.get("SIM_LAST_UPDATE"), str):
-  try:
-    st.session_state["SIM_LAST_UPDATE"] = datetime.fromisoformat(
-        st.session_state["SIM_LAST_UPDATE"]
-    )
-  except Exception:
-    st.session_state["SIM_LAST_UPDATE"] = datetime.now(timezone.utc)
+  # Update the last_update_time field in Firestore
+  doc.reference.update({"last_update_time": now_iso})
 
-# Copernicus Credentials check
-credentials_path = os.path.expanduser(
-    "~/.copernicusmarine/.copernicusmarine-credentials"
-)
-if not os.path.exists(credentials_path):
-  try:
-    copernicusmarine.login(
-        username=st.secrets["CopernicusMarine"]["username"],
-        password=st.secrets["CopernicusMarine"]["password"],
-    )
-  except Exception as e:
-    st.error(f"Copernicus login failed: {e}")
+  return boat_data
 
-
-def create_boat_triangle(lat, lon, length_m, beam_m, course_deg):
-  if not length_m or length_m <= 0:
-    length_m = 20
-  if not beam_m or beam_m <= 0:
-    beam_m = length_m / 3.0
-  if course_deg is None:
-    course_deg = 0.0
-
-  theta = math.radians(course_deg)
-  meters_per_deg_lat = 111111.0
-  meters_per_deg_lon = 111111.0 * math.cos(math.radians(lat))
-
-  bow_m_lat = (length_m / 2.0) * math.cos(theta)
-  bow_m_lon = (length_m / 2.0) * math.sin(theta)
-  stern_m_lat = -(length_m / 2.0) * math.cos(theta)
-  stern_m_lon = -(length_m / 2.0) * math.sin(theta)
-
-  right_m_lat = -(beam_m / 2.0) * math.sin(theta)
-  right_m_lon = (beam_m / 2.0) * math.cos(theta)
-
-  bow_lat = lat + (bow_m_lat / meters_per_deg_lat)
-  bow_lon = lon + (bow_m_lon / meters_per_deg_lon)
-
-  port_lat = (
-      lat
-      + (stern_m_lat / meters_per_deg_lat)
-      - (right_m_lat / meters_per_deg_lat)
+def GetCurrent(latitude,longitude):
+# Fetch Ocean Currents
+  # Copernicus Credentials check
+  credentials_path = os.path.expanduser(
+      "~/.copernicusmarine/.copernicusmarine-credentials"
   )
-  port_lon = (
-      lon
-      + (stern_m_lon / meters_per_deg_lon)
-      - (right_m_lon / meters_per_deg_lon)
-  )
-
-  stbd_lat = (
-      lat
-      + (stern_m_lat / meters_per_deg_lat)
-      + (right_m_lat / meters_per_deg_lat)
-  )
-  stbd_lon = (
-      lon
-      + (stern_m_lon / meters_per_deg_lon)
-      + (right_m_lon / meters_per_deg_lon)
-  )
-
-  return [[bow_lat, bow_lon], [port_lat, port_lon], [stbd_lat, stbd_lon]]
-
-
-def estimate_current_position(lat, lon, sog, cog, timestamp_str):
-  if lat is None or lon is None or sog is None or cog is None or not timestamp_str:
-    return lat, lon
-  try:
-    clean_ts = timestamp_str.replace("Z", "+00:00")
-    seen_time = datetime.fromisoformat(clean_ts)
-    now = datetime.now(timezone.utc)
-    elapsed_hours = max(0, (now - seen_time).total_seconds() / 3600.0)
-
-    distance_nm = sog * elapsed_hours
-    cog_rad = math.radians(cog)
-
-    d_lat = (distance_nm * math.cos(cog_rad)) / 60.0
-    d_lon = (distance_nm * math.sin(cog_rad)) / (
-        60.0 * math.cos(math.radians(lat))
-    )
-    return lat + d_lat, lon + d_lon
-  except Exception:
-    return lat, lon
-
-
-# 3. Wrap simulation, data fetching, and map rendering in a fragment running every 60 seconds
-@st.fragment(run_every="60s")
-def live_simulation_fragment():
-  # Reload the shared boat state from Firestore at the start of EVERY loop.
-  # This allows another program to update the boat between simulation cycles.
-  try:
-    doc = STATE_DOC_REF.get()
-    if doc.exists:
-      saved_state = doc.to_dict() or {}
-      for key in default_state:
-        if key in saved_state:
-          st.session_state[key] = saved_state[key]
-  except Exception as e:
-    # Keep the last known session state if Firestore is temporarily unavailable.
-    print(f"WARNING: Could not reload boat state from Firestore: {e}", flush=True)
-
-  # Convert the Firestore timestamp to an aware datetime for elapsed-time maths.
-  last_update_value = st.session_state.get("SIM_LAST_UPDATE")
-  if isinstance(last_update_value, str):
+  if not os.path.exists(credentials_path):
     try:
-      last_update_value = datetime.fromisoformat(last_update_value.replace("Z", "+00:00"))
-    except ValueError:
-      last_update_value = datetime.now(timezone.utc)
-  if not isinstance(last_update_value, datetime):
-    last_update_value = datetime.now(timezone.utc)
-  if last_update_value.tzinfo is None:
-    last_update_value = last_update_value.replace(tzinfo=timezone.utc)
-  st.session_state["SIM_LAST_UPDATE"] = last_update_value
-
-  latitude = float(st.session_state.get("SIM_LATITUDE", 50.97))
-  longitude = float(st.session_state.get("SIM_LONGITUDE", 1.83))
-  now = datetime.now(timezone.utc)
-
-  # Guard against a saved/manual position that is already on land.
-  try:
-    if is_on_land(latitude, longitude):
-      reset_simulated_boat(
-          f"starting position {latitude:.5f}, {longitude:.5f}", now
+      copernicusmarine.login(
+          username=st.secrets["CopernicusMarine"]["username"],
+          password=st.secrets["CopernicusMarine"]["password"],
       )
-      latitude = st.session_state["SIM_LATITUDE"]
-      longitude = st.session_state["SIM_LONGITUDE"]
-  except Exception as e:
-    # Do not stop the simulation if the landmask cannot be loaded or queried.
-    print(f"WARNING: Landmask check failed: {e}", flush=True)
-
-  current_time_str = now.strftime("%Y-%m-%d %H:%M:%S")
-
-  # Fetch Ocean Currents
+    except Exception as e:
+      st.error(f"Copernicus login failed: {e}")
   try:
+    now = datetime.now(timezone.utc)
+    current_time_str = now.strftime("%Y-%m-%d %H:%M:%S")
     ds_curr = copernicusmarine.open_dataset(
         dataset_id="cmems_mod_nws_phy-cur_anfc_1.5km-2D_PT15M-i",
         minimum_latitude=latitude,
@@ -256,151 +272,43 @@ def live_simulation_fragment():
     point_data_curr = ds_curr.sel(
         latitude=latitude, longitude=longitude, method="nearest"
     )
-    eastward_velocity = point_data_curr["uo"].values
-    northward_velocity = point_data_curr["vo"].values
-  except Exception:
-    eastward_velocity, northward_velocity = np.array([0.0]), np.array([0.0])
-    st.warning("Could not load current")
+    eastward_current = point_data_curr["uo"].values[0]
+    northward_current = point_data_curr["vo"].values[0]
+    current_speed=(eastward_current**2+northward_current**2)**0.5
+    angle_rad = math.atan2(eastward_current, northward_current)
+    current_direction = math.degrees(angle_rad) % 360
+  except Exception as e:
+    current_speed, current_direction = 0,0
+    st.warning(f"Could not load current: {e}")
+  return current_speed, current_direction
 
+def GetWind(latitude,longitude):
   # Fetch Live Predicted Wind via Open-Meteo API (No API key required)
-  w_speed_ms = 5.0
+  w_speed_ms = 0.0
   wind_dir = 180.0
   try:
     weather_url = (
         f"https://api.open-meteo.com/v1/forecast?latitude={latitude}&longitude={longitude}"
         "&current=wind_speed_10m,wind_direction_10m&wind_speed_unit=ms"
     )
-    resp = requests.get(weather_url, timeout=5)
+    resp = requests.get(weather_url, timeout=10)
     resp.raise_for_status()
     current_weather = resp.json().get("current", {})
-    w_speed_ms = current_weather.get("wind_speed_10m", 5.0)
+    w_speed_ms = current_weather.get("wind_speed_10m", 0.0)
     wind_dir = current_weather.get("wind_direction_10m", 180.0)
-  except Exception:
-    st.warning("Could not load cwind")
-  wind_speed_knots = w_speed_ms * 1.94384
-
-  # Compact top information band: keep the key controls and links on one line.
-  wind_col, direction_col, heading_col, position_col, windy_col = st.columns(
-      [0.9, 1.0, 1.5, 1.7, 0.9], gap="small"
-  )
-  with wind_col:
-    st.metric("Wind", f"{float(w_speed_ms):.1f} m/s", f"{wind_speed_knots:.1f} kn")
-  with direction_col:
-    st.metric("Wind from", f"{float(wind_dir):.0f}°")
-  with heading_col:
-    # Sync the widget from the latest shared DB state before rendering it.
-    st.session_state["heading_widget"] = int(st.session_state.get("SIM_HEADING", 270)) % 360
-    st.number_input(
-        "Heading (°; 0=N, 90=E)",
-        min_value=0,
-        max_value=359,
-        step=1,
-        key="heading_widget",
-        on_change=save_heading_change,
-        help="Changes are saved immediately to Firestore and used by the simulation.",
-    )
-  with position_col:
-    top_lat = float(st.session_state.get("SIM_LATITUDE", latitude))
-    top_lon = float(st.session_state.get("SIM_LONGITUDE", longitude))
-    lat_hemi = "N" if top_lat >= 0 else "S"
-    lon_hemi = "E" if top_lon >= 0 else "W"
-    st.markdown("**Position / refresh**")
-    st.caption(
-        f"{abs(top_lat):.4f}°{lat_hemi}, {abs(top_lon):.4f}°{lon_hemi} · "
-        f"{now.strftime('%H:%M:%S')} UTC"
-    )
-  with windy_col:
-    top_windy_url = f"https://www.windy.com/?wind,{top_lat:.5f},{top_lon:.5f},11"
-    st.markdown("**Weather map**")
-    st.markdown(f"[Open Windy ↗]({top_windy_url})")
-
-  current_u_ms = (
-      eastward_velocity[0]
-      if hasattr(eastward_velocity, "ndim") and eastward_velocity.ndim > 0
-      else eastward_velocity
-  )
-  current_v_ms = (
-      northward_velocity[0]
-      if hasattr(northward_velocity, "ndim") and northward_velocity.ndim > 0
-      else northward_velocity
-  )
-  current_u_knots = current_u_ms * 1.94384
-  current_v_knots = current_v_ms * 1.94384
-
-  # --- Calculate Current Speed and Direction for Logging ---
-  current_speed_ms = math.sqrt(current_u_ms**2 + current_v_ms**2)
-  current_speed_knots = current_speed_ms * 1.94384
-  # Direction the current is flowing towards (in degrees clockwise from North)
-  current_dir_to = math.degrees(math.atan2(current_u_ms, current_v_ms)) % 360
-
-  # Print Environment Info to Server Logs
-  print(
-      f"Wind: {w_speed_ms:.2f} m/s ({wind_speed_knots:.2f} kts) from"
-      f" {wind_dir:.1f}° | "
-      f"Current: {current_speed_ms:.2f} m/s ({current_speed_knots:.2f} kts)"
-      f" towards {current_dir_to:.1f}°",flush=True
-  )
-
-  sim_heading = st.session_state.get("SIM_HEADING", 270)
-  angle_diff = abs(sim_heading - wind_dir) % 360
-  if angle_diff > 180:
-    angle_diff = 360 - angle_diff
-
-  if angle_diff <= 45.0:
-    st.session_state["SIM_SPEED"] = 0.0
-  else:
-    st.session_state["SIM_SPEED"] = min(wind_speed_knots / 2.0, 5.0)
-
-  heading_rad = math.radians(sim_heading)
-  boat_u_knots = st.session_state["SIM_SPEED"] * math.sin(heading_rad)
-  boat_v_knots = st.session_state["SIM_SPEED"] * math.cos(heading_rad)
-
-  total_u_knots = boat_u_knots + current_u_knots
-  total_v_knots = boat_v_knots + current_v_knots
-
-  sog_knots = math.sqrt(total_u_knots**2 + total_v_knots**2)
-  cog_degrees = math.degrees(math.atan2(total_u_knots, total_v_knots)) % 360
-
-  now = datetime.now(timezone.utc)
-  last_update = st.session_state.get("SIM_LAST_UPDATE", now)
-  elapsed_seconds = (now - last_update).total_seconds()
-  elapsed_hours = elapsed_seconds / 3600.0
-
-  if elapsed_hours > 0 and sog_knots > 0:
-    distance_nm = sog_knots * elapsed_hours
-    cog_rad = math.radians(cog_degrees)
-    delta_lat = (distance_nm * math.cos(cog_rad)) / 60.0
-    delta_lon = (distance_nm * math.sin(cog_rad)) / (
-        60.0 * math.cos(math.radians(latitude))
-    )
-    st.session_state["SIM_LATITUDE"] = latitude + delta_lat
-    st.session_state["SIM_LONGITUDE"] = longitude + delta_lon
-
-  # Check the updated position too, so the boat is reset if this step
-  # moves it onto land.
-  moved_latitude = st.session_state["SIM_LATITUDE"]
-  moved_longitude = st.session_state["SIM_LONGITUDE"]
-  try:
-    if is_on_land(moved_latitude, moved_longitude):
-      reset_simulated_boat(
-          f"new position {moved_latitude:.5f}, {moved_longitude:.5f}", now
-      )
   except Exception as e:
-    print(f"WARNING: Landmask check failed: {e}", flush=True)
+    st.warning(f"Could not load wind: {e}")
+  return w_speed_ms,  wind_dir
 
-  st.session_state["SIM_LAST_UPDATE"] = now
-
+def GetAisData(latitude,longitude):
   # Fetch AIS Vessels
   radius_nm = 10
   lat_offset = radius_nm / 60.0
-  lon_offset = radius_nm / (
-      60.0 * math.cos(math.radians(st.session_state["SIM_LATITUDE"]))
-  )
-  min_lat = st.session_state["SIM_LATITUDE"] - lat_offset
-  max_lat = st.session_state["SIM_LATITUDE"] + lat_offset
-  min_lon = st.session_state["SIM_LONGITUDE"] - lon_offset
-  max_lon = st.session_state["SIM_LONGITUDE"] + lon_offset
-
+  lon_offset = radius_nm / (60.0 * math.cos(math.radians(latitude)))
+  min_lat = latitude - lat_offset
+  max_lat = latitude + lat_offset
+  min_lon = longitude - lon_offset
+  max_lon = longitude + lon_offset
   ais_url = f"https://ais.openwaters.io/v1/vessels?bbox={min_lat},{min_lon},{max_lat},{max_lon}"
   geo_data = None
   try:
@@ -409,132 +317,1227 @@ def live_simulation_fragment():
     geo_data = resp.json()
   except Exception:
     st.warning("Could not load AIS data")
-
-  # Build Folium Map
-  m = folium.Map(
-      location=[
-          st.session_state["SIM_LATITUDE"],
-          st.session_state["SIM_LONGITUDE"],
-      ],
-      zoom_start=11,
-      tiles=None,
-  )
-  folium.TileLayer(
-      tiles="https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
-      attr="Tiles &copy; Esri",
-      name="Esri Satellite",
-  ).add_to(m)
-
-  folium.Circle(
-      location=[
-          st.session_state["SIM_LATITUDE"],
-          st.session_state["SIM_LONGITUDE"],
-      ],
-      radius=radius_nm * 1852,
-      color="cyan",
-      fill=True,
-      fill_opacity=0.03,
-  ).add_to(m)
-
-  # Plot Simulated Boat
-  my_triangle = create_boat_triangle(
-      st.session_state["SIM_LATITUDE"],
-      st.session_state["SIM_LONGITUDE"],
-      st.session_state.get("SIM_LENGTH", 25.0),
-      st.session_state.get("SIM_BEAM", 6.0),
-      st.session_state.get("SIM_HEADING", 270),
-  )
-  my_length = float(st.session_state.get("SIM_LENGTH", 25.0) or 25.0)
-  my_beam = float(st.session_state.get("SIM_BEAM", 6.0) or 6.0)
-  my_boat_tooltip = folium.Tooltip(
-      f"<b>My Simulated Boat</b><br>"
-      f"Length: {my_length:.1f} m<br>Beam: {my_beam:.1f} m",
-      sticky=True,
-      parse_html=True,
-  )
-  folium.Polygon(
-      locations=my_triangle,
-      color="#8e44ad",
-      weight=3,
-      fill=True,
-      fill_color="#9b59b6",
-      fill_opacity=0.9,
-      tooltip=my_boat_tooltip,
-  ).add_to(m)
-
-  # Plot AIS Vessels
   if geo_data and "features" in geo_data:
+    AisData={"latitude":[],"longitude":[],"speed":[],"heading":[],"update_time":[],"length":[],"name":[]}
     for vessel in geo_data["features"]:
       props = vessel.get("properties", {})
       coords = vessel.get("geometry", {}).get("coordinates", [None, None])
-      if coords[0] is None or coords[1] is None:
-        continue
-      est_lat, est_lon = estimate_current_position(
-          coords[1],
-          coords[0],
-          props.get("sog", 0),
-          props.get("cog", 0),
-          props.get("seen"),
-      )
-      vessel_length = props.get("length")
-      vessel_name = (
-          props.get("name")
-          or props.get("vessel_name")
-          or props.get("shipname")
-          or props.get("ship_name")
-          or props.get("shipName")
-          or props.get("callsign")
-          or "Unknown vessel"
-      )
-      length_text = (
-          f"{float(vessel_length):.1f} m"
-          if vessel_length not in (None, "", 0, "0")
-          else "not available"
-      )
-      # AIS width/beam is often unreliable, so ignore it for both display and shape.
-      # create_boat_triangle will use a proportional default width when passed None.
-      triangle_coords = create_boat_triangle(
-          est_lat,
-          est_lon,
-          vessel_length or 20,
-          None,
-          props.get("cog", 0),
-      )
-      vessel_tooltip = folium.Tooltip(
-          f"<b>{html.escape(str(vessel_name))}</b><br>"
-          f"Length: {length_text}",
-          sticky=True,
-          parse_html=True,
-      )
-      folium.Polygon(
-          locations=triangle_coords,
-          color="#f39c12",
-          weight=2,
-          fill=True,
-          fill_color="#f1c40f",
-          fill_opacity=0.8,
-          tooltip=vessel_tooltip,
-      ).add_to(m)
+      AisData["latitude"].append(coords[1])
+      AisData["longitude"].append(coords[0])
+      AisData["speed"].append(float(props.get("sog", 0))/1.944)
+      AisData["heading"].append(props.get("cog", 0))
+      AisData["update_time"].append(props.get("seen"))
+      AisData["length"].append(props.get("length"))
+      AisData["name"].append(props.get("name"))
+  return AisData
 
-  # Pass returned_objects=[] to prevent infinite loop re-renders
-  st_folium(m, width=1200, height=650, key="live_map", returned_objects=[])
 
-  # Save the final state at the END of this simulation loop.
-  state_to_save = {
-      "SIM_LATITUDE": float(st.session_state.get("SIM_LATITUDE", 50.97)),
-      "SIM_LONGITUDE": float(st.session_state.get("SIM_LONGITUDE", 1.83)),
-      "SIM_HEADING": int(st.session_state.get("SIM_HEADING", 270)),
-      "SIM_SPEED": float(st.session_state.get("SIM_SPEED", 0.0)),
-      "SIM_LENGTH": float(st.session_state.get("SIM_LENGTH", 25.0)),
-      "SIM_BEAM": float(st.session_state.get("SIM_BEAM", 6.0)),
-      "SIM_LAST_UPDATE": st.session_state["SIM_LAST_UPDATE"].isoformat(),
+@st.cache_resource
+def GetLandmask():
+  return RoaringLandmask.new()
+
+def CheckAground(latitude, longitude):
+  # roaring-landmask expects longitude first, then latitude.
+  return GetLandmask().contains(float(longitude), float(latitude))
+
+def DrawBoatTriangle(latitude, longitude, length, heading):
+  #"""Calculates the 3 vertices of a triangle centered at the boat's position,
+  #scaled to the given length with a width of 1/3 of the length,
+  #and oriented according to the heading (in degrees).
+  #Returns a dictionary with keys 'latitude' and 'longitude',
+  #each containing a list of 3 values [bow, port, starboard].
+  #"""
+  if not length or length <= 0:
+    length = 20.0  # Default fallback length in meters
+  # Width is 1/3 of the boat length as requested
+  beam = length / 3.0
+  if heading is None:
+    heading = 0.0
+  theta = math.radians(heading)
+  meters_per_deg_lat = 111111.0
+  meters_per_deg_lon = 111111.0 * math.cos(math.radians(latitude))
+  # Bow and stern center offsets in meters
+  bow_m_lat = (length / 2.0) * math.cos(theta)
+  bow_m_lon = (length / 2.0) * math.sin(theta)
+  stern_m_lat = -(length / 2.0) * math.cos(theta)
+  stern_m_lon = -(length / 2.0) * math.sin(theta)
+  # Starboard/Port beam offsets in meters
+  right_m_lat = -(beam / 2.0) * math.sin(theta)
+  right_m_lon = (beam / 2.0) * math.cos(theta)
+  # Vertex coordinates
+  bow_lat = latitude + (bow_m_lat / meters_per_deg_lat)
+  bow_lon = longitude + (bow_m_lon / meters_per_deg_lon)
+  port_lat = (
+      latitude
+      + (stern_m_lat / meters_per_deg_lat)
+      - (right_m_lat / meters_per_deg_lat)
+  )
+  port_lon = (
+      longitude
+      + (stern_m_lon / meters_per_deg_lon)
+      - (right_m_lon / meters_per_deg_lon)
+  )
+  stbd_lat = (
+      latitude
+      + (stern_m_lat / meters_per_deg_lat)
+      + (right_m_lat / meters_per_deg_lat)
+  )
+  stbd_lon = (
+      longitude
+      + (stern_m_lon / meters_per_deg_lon)
+      + (right_m_lon / meters_per_deg_lon)
+  )
+  return {
+      "latitude": [bow_lat, port_lat, stbd_lat],
+      "longitude": [bow_lon, port_lon, stbd_lon],
   }
-  try:
-    STATE_DOC_REF.set(state_to_save)
-  except Exception as e:
-    st.error(f"Failed to save state to Firestore: {e}")
-    print(f"ERROR: Failed to save boat state to Firestore: {e}", flush=True)
 
 
-# Execute the live updating fragment
-live_simulation_fragment()
+def CheckCollision(boat_data, AIS_data):
+  """Verifies collision between the current boat and the closest boat in AIS_data.
+
+  AIS_data is a dictionary of lists (e.g., 'latitude', 'longitude', 'Length',
+  'Heading', 'Name', etc.).
+  """
+  if not AIS_data or not isinstance(AIS_data, dict):
+    return []
+
+  # Helper function to find and retrieve list data across potential key naming variations
+  def get_list(d, keys):
+    for k in keys:
+      if k in d and isinstance(d[k], list):
+        return d[k]
+    return []
+
+  # Extract latitude and longitude lists from AIS_data dictionary
+  lat_list = get_list(AIS_data, ["latitude", "lat", "Latitude"])
+  lon_list = get_list(AIS_data, ["longitude", "lon", "Longitude"])
+
+  if not lat_list or not lon_list or len(lat_list) == 0:
+    return []
+
+  # Extract current boat info
+  def extract_boat_info(b):
+    if isinstance(b, dict):
+      lat = b.get("latitude") or b.get("lat", 0)
+      lon = b.get("longitude") or b.get("lon", 0)
+      length = b.get("length") or b.get("Length", 20.0)
+      heading = b.get("heading") or b.get("Heading", 0.0)
+      return lat, lon, length, heading
+    return 0, 0, 20.0, 0.0
+
+  my_lat, my_lon, my_len, my_head = extract_boat_info(boat_data)
+
+  closest_index = -1
+  min_dist = float("inf")
+  num_boats = len(lat_list)
+
+  # 1. Find the index of the closest boat in AIS_data lists
+  for i in range(num_boats):
+    v_lat = lat_list[i]
+    v_lon = lon_list[i]
+    # Approximate Euclidean distance in degrees
+    dist = (v_lat - my_lat) ** 2 + (v_lon - my_lon) ** 2
+    if dist < min_dist:
+      min_dist = dist
+      closest_index = i
+
+  if closest_index == -1:
+    return []
+
+  # Construct a single dictionary representing the closest boat
+  closest_boat = {}
+  for k, v in AIS_data.items():
+    if isinstance(v, list) and len(v) > closest_index:
+      closest_boat[k] = v[closest_index]
+    else:
+      closest_boat[k] = v
+
+  # Extract closest boat parameters for triangle calculation
+  ais_lat = lat_list[closest_index]
+  ais_lon = lon_list[closest_index]
+
+  length_col = get_list(AIS_data, ["Length", "length"])
+  ais_len = length_col[closest_index] if len(length_col) > closest_index else 20.0
+
+  heading_col = get_list(AIS_data, ["Heading", "heading", "cog"])
+  ais_head = (
+      heading_col[closest_index] if len(heading_col) > closest_index else 0.0
+  )
+
+  # 2. Calculate triangles for both boats using DrawBoatTriangle
+  my_triangle = DrawBoatTriangle(my_lat, my_lon, my_len, my_head)
+  ais_triangle = DrawBoatTriangle(ais_lat, ais_lon, ais_len, ais_head)
+
+  # Convert dictionaries to list of coordinate tuples
+  my_pts = list(zip(my_triangle["latitude"], my_triangle["longitude"]))
+  ais_pts = list(zip(ais_triangle["latitude"], ais_triangle["longitude"]))
+
+  # 3. Check for collision using Separating Axis Theorem (SAT)
+  def project_polygon(axis, polygon):
+    dots = [p[0] * axis[0] + p[1] * axis[1] for p in polygon]
+    return min(dots), max(dots)
+
+  def triangles_intersect(tri1, tri2):
+    polygons = [tri1, tri2]
+    for poly in polygons:
+      for j in range(len(poly)):
+        p1 = poly[j]
+        p2 = poly[(j + 1) % len(poly)]
+        edge = (p2[0] - p1[0], p2[1] - p1[1])
+        axis = (-edge[1], edge[0])
+        min1, max1 = project_polygon(axis, tri1)
+        min2, max2 = project_polygon(axis, tri2)
+        if max1 < min2 or max2 < min1:
+          return False
+    return True
+
+  if triangles_intersect(my_pts, ais_pts):
+    return closest_boat
+  return []
+
+
+
+
+
+def SimulateMovement(time, boat_data, AIS_data):
+    """
+    Simulate the movement of the user's boat and surrounding AIS vessels.
+    Parameters
+    ----------
+    time : datetime or ISO timestamp
+        Time at which the simulation must finish.
+    boat_data : dict
+        User boat data from Firestore.
+    AIS_data : dict of lists
+        AIS vessel data, with parallel lists:
+        latitude, longitude, speed, heading,
+        update_time, length, name.
+    Returns
+    -------
+    boat_data, AIS_data
+        Both dictionaries are updated in place.
+    """
+  
+    EARTH_RADIUS = 6371000.0
+    MAX_BOAT_SPEED = 20.0 * 0.514444  # 5 knots in m/s
+
+    def _to_utc(value):
+        """Convert a datetime or ISO timestamp to timezone-aware UTC."""
+        if isinstance(value, datetime):
+            dt = value
+        else:
+            dt = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=timezone.utc)
+        return dt.astimezone(timezone.utc)
+
+
+    def _normalize_angle(angle):
+        """Normalize heading to [0, 360)."""
+        return angle % 360.0
+
+
+    def _signed_angle(angle):
+        """Normalize an angle to [-180, 180)."""
+        return (angle + 180.0) % 360.0 - 180.0
+
+
+    def _move_position(latitude, longitude, east_velocity,
+                      north_velocity, duration):
+        """
+        Move a GPS position using east/north velocity components.
+
+        Velocity in m/s, duration in seconds.
+        Returns (new_latitude, new_longitude).
+        """
+        east_distance = east_velocity * duration
+        north_distance = north_velocity * duration
+
+        distance = math.hypot(east_distance, north_distance)
+
+        if distance == 0:
+            return latitude, longitude
+
+        bearing = math.atan2(east_distance, north_distance)
+        angular_distance = distance / EARTH_RADIUS
+
+        lat1 = math.radians(latitude)
+        lon1 = math.radians(longitude)
+
+        lat2 = math.asin(
+            math.sin(lat1) * math.cos(angular_distance)
+            + math.cos(lat1) * math.sin(angular_distance)
+            * math.cos(bearing)
+        )
+
+        lon2 = lon1 + math.atan2(
+            math.sin(bearing) * math.sin(angular_distance)
+            * math.cos(lat1),
+            math.cos(angular_distance)
+            - math.sin(lat1) * math.sin(lat2)
+        )
+
+        new_latitude = math.degrees(lat2)
+        new_longitude = (math.degrees(lon2) + 180) % 360 - 180
+
+        return new_latitude, new_longitude
+
+
+    def _heading_to_vector(speed, heading):
+        """Convert speed and heading into east/north velocity."""
+        angle = math.radians(heading)
+
+        east = speed * math.sin(angle)
+        north = speed * math.cos(angle)
+
+        return east, north
+
+
+    def _vector_to_heading(east, north):
+        """Convert east/north velocity into heading."""
+        if math.hypot(east, north) < 1e-9:
+            return 0.0
+
+        return _normalize_angle(math.degrees(math.atan2(east, north)))
+
+
+    def _get_sailing_heading(boat_data):
+        """
+        Find the heading closest to heading_target,
+        constrained by tack and true wind angle.
+        """
+        target = _normalize_angle(
+            float(boat_data.get("heading_target", boat_data.get("heading", 0)))
+        )
+
+        tack = str(boat_data.get("tack", "stopped")).lower()
+
+        if tack == "stopped":
+            return _normalize_angle(float(boat_data.get("heading", 0)))
+        
+        wind_direction = float(boat_data.get("wind_direction", 0))
+
+        min_angle = float(boat_data.get("min_wind_angle", 50))
+        max_angle = float(boat_data.get("max_wind_angle", 180))
+
+        # Avoid invalid wind-angle limits.
+        min_angle = max(0.0, min(180.0, min_angle))
+        max_angle = max(0.0, min(180.0, max_angle))
+
+        if min_angle > max_angle:
+            min_angle, max_angle = max_angle, min_angle
+
+        # Signed angle between wind direction and target heading.
+        relative_target = _signed_angle(target - wind_direction)
+
+        if tack == "port":
+            # Port tack: wind comes from the port side.
+            relative_heading = min(max(relative_target, min_angle), max_angle)
+
+        elif tack == "starboard":
+            # Starboard tack: wind comes from the starboard side.
+            relative_heading = min(max(relative_target, -max_angle), -min_angle)
+
+        else:
+            # Unknown tack: keep the boat stopped.
+            return _normalize_angle(float(boat_data.get("heading", 0)))
+
+        return _normalize_angle(wind_direction + relative_heading)
+
+
+    def _get_ais_key(AIS_data, *names):
+        """Find an AIS field, accepting lowercase and specification names."""
+        for name in names:
+            if name in AIS_data:
+                return name
+        return None
+
+    simulation_time = _to_utc(time)
+    target_time_str = simulation_time.isoformat()
+
+    # ---------------------------------------------------------
+    # 1. Simulate user's boat
+    # ---------------------------------------------------------
+
+    last_update = _to_utc(boat_data["last_update_time"])
+
+    duration = (simulation_time - last_update).total_seconds()
+
+    if duration > 0:
+
+        latitude = float(boat_data["latitude"])
+        longitude = float(boat_data["longitude"])
+
+        # Sailing heading, constrained by wind angle and tack.
+        heading = _get_sailing_heading(boat_data)
+
+        boat_data["heading"] = heading
+
+        tack = str(boat_data.get("tack", "stopped")).lower()
+
+        # Sailing speed relative to the water.
+
+        wind_speed = max(0.0, float(boat_data.get("wind_speed", 0)))
+
+        sailing_speed = min(
+            wind_speed / 0.5,
+            MAX_BOAT_SPEED
+        )
+        boat_data["speed"] = sailing_speed 
+
+        # Sailing velocity vector.
+        boat_east, boat_north = _heading_to_vector(
+            sailing_speed, heading
+        )
+
+        # Current velocity vector.
+        current_speed = max(
+            0.0, float(boat_data.get("current_speed", 0))
+        )
+
+        current_direction = float(
+            boat_data.get("current_direction", 0)
+        )
+
+        current_east, current_north = _heading_to_vector(
+            current_speed, current_direction
+        )
+
+        # Ground velocity = sailing velocity + current velocity.
+        ground_east = boat_east + current_east
+        ground_north = boat_north + current_north
+
+        if tack == "stopped":
+            sailing_speed = 0.0
+            ground_east=0.0
+            ground_north=0.0
+
+        ground_speed = math.hypot(ground_east, ground_north)
+
+        true_heading = _vector_to_heading(
+            ground_east, ground_north
+        )
+
+        # Move the boat.
+        new_latitude, new_longitude = _move_position(
+            latitude,
+            longitude,
+            ground_east,
+            ground_north,
+            duration
+        )
+
+        # Update boat data.
+        boat_data["latitude"] = new_latitude
+        boat_data["longitude"] = new_longitude
+        boat_data["true_heading"] = true_heading
+        boat_data["true_speed"] = ground_speed
+
+    # Always update the simulation timestamp.
+    boat_data["last_update_time"] = target_time_str
+
+    # ---------------------------------------------------------
+    # 2. Simulate AIS vessels
+    # ---------------------------------------------------------
+
+    if not AIS_data:
+        return boat_data, AIS_data
+
+    required_keys = [
+        "latitude", "longitude", "speed", "heading", "update_time"
+    ]
+
+    if any(key is None for key in required_keys):
+        raise ValueError("AIS_data is missing a required field.")
+
+    vessel_count = min(
+        len(AIS_data["latitude"]),
+        len(AIS_data["longitude"]),
+        len(AIS_data["speed"]),
+        len(AIS_data["heading"]),
+        len(AIS_data["update_time"])
+    )
+
+    for i in range(vessel_count):
+
+        if AIS_data["update_time"][i] is None:
+            continue
+
+        ais_update_time = _to_utc(AIS_data["update_time"][i])
+
+        ais_duration = (
+            simulation_time - ais_update_time
+        ).total_seconds()
+
+        # Do not move vessels with future timestamps.
+        if ais_duration <= 0:
+            continue
+
+        ais_latitude = float(AIS_data["latitude"][i])
+        ais_longitude = float(AIS_data["longitude"][i])
+
+        ais_speed = max(0.0, float(AIS_data["speed"][i]))
+        ais_heading = float(AIS_data["heading"][i])
+
+        # AIS speed and heading are assumed to be
+        # speed over ground and course over ground.
+        ais_east, ais_north = _heading_to_vector(
+            ais_speed, ais_heading
+        )
+
+        # Move vessel to simulation time.
+        new_latitude, new_longitude = _move_position(
+            ais_latitude,
+            ais_longitude,
+            ais_east,
+            ais_north,
+            ais_duration
+        )
+
+        AIS_data["latitude"][i] = new_latitude
+        AIS_data["longitude"][i] = new_longitude
+        AIS_data["update_time"][i] = target_time_str
+
+    return boat_data, AIS_data
+
+
+import math
+
+def CheckWaypoint(latitude, longitude, waypoints):
+    """
+    Check if the boat is inside a waypoint passage zone.
+
+    Parameters
+    ----------
+    latitude : float
+        Boat latitude in decimal degrees.
+    longitude : float
+        Boat longitude in decimal degrees.
+
+    waypoints : dict
+        Dictionary containing:
+        - number: list of waypoint numbers
+        - latitude: list of waypoint latitudes
+        - longitude: list of waypoint longitudes
+        - radius: list of waypoint radii in nautical miles
+
+    Returns
+    -------
+    int
+        Waypoint number if inside a passage zone.
+        0 if no waypoint is reached.
+    """
+
+    EARTH_RADIUS_NM = 3440.065
+
+    for i in range(len(waypoints["number"])):
+
+        wp_lat = waypoints["latitude"][i]
+        wp_lon = waypoints["longitude"][i]
+        radius = waypoints["radius"][i]
+
+        # Convert coordinates to radians
+        lat1 = math.radians(latitude)
+        lon1 = math.radians(longitude)
+        lat2 = math.radians(wp_lat)
+        lon2 = math.radians(wp_lon)
+
+        # Haversine distance
+        dlat = lat2 - lat1
+        dlon = lon2 - lon1
+
+        a = (
+            math.sin(dlat / 2)**2
+            + math.cos(lat1) * math.cos(lat2)
+            * math.sin(dlon / 2)**2
+        )
+
+        c = 2 * math.atan2(
+            math.sqrt(a),
+            math.sqrt(1 - a)
+        )
+
+        distance = EARTH_RADIUS_NM * c
+
+        # Check if boat is inside waypoint radius
+        if distance <= radius:
+            return waypoints["number"][i]
+
+    return 0
+
+
+def DrawInterface(boat_data, AIS_data,waypoints):
+    """
+    Draw the CoperniSail user interface.
+    """
+    # ---------------------------------------------------------
+    # 1. BOAT DATA
+    # ---------------------------------------------------------
+
+    latitude = float(boat_data["latitude"])
+    longitude = float(boat_data["longitude"])
+
+    heading = float(boat_data.get("true_heading", 0))
+    speed = float(boat_data.get("true_speed", 0))
+    speed_knots = speed * 1.943844
+
+    boat_name = boat_data.get("boat_name", "My boat")
+    boat_length = float(boat_data.get("length", 6))
+
+    # ---------------------------------------------------------
+    # 2. INTERFACE STYLE
+    # ---------------------------------------------------------
+
+    st.markdown("""
+        <style>
+        /* General spacing */
+        .block-container {
+            padding-top: 3rem !important;
+            padding-bottom: 0.5rem;
+            padding-left: 0.5rem;
+            padding-right: 0.5rem;
+            max-width: 100%;
+            overflow: visible !important;
+        }
+
+        div[data-testid="stVerticalBlock"] {
+            gap: 0.5rem;
+        }
+
+        /* Blue information panels */
+        .st-key-boat_key_panel,
+        .st-key-boat_name_panel,
+        .st-key-skipper_panel,
+        .st-key-heading_panel,
+        .st-key-tack_panel,
+        .st-key-true_heading_panel,
+        .st-key-speed_panel,
+        .st-key-windy_panel,
+        .st-key-information {
+            background-color: #5082bb;
+            border: 2px solid #315d91;
+            border-radius: 3px;
+            padding: 5px 10px;
+            color: white;
+            text-align: center;
+        }
+
+        /* Text and labels */
+        .st-key-boat_key_panel label,
+        .st-key-boat_name_panel label,
+        .st-key-skipper_panel label,
+        .st-key-heading_panel label,
+        .st-key-tack_panel label {
+            color: white !important;
+            font-size: 15px;
+        }
+
+        /* Input fields */
+        .st-key-boat_key_panel input,
+        .st-key-boat_name_panel input,
+        .st-key-skipper_panel input,
+        .st-key-heading_panel input {
+            text-align: center;
+            font-size: 17px;
+        }
+
+        /* Metrics */
+        .st-key-true_heading_panel label,
+        .st-key-speed_panel label {
+            color: white !important;
+        }
+
+        .st-key-true_heading_panel [data-testid="stMetricValue"],
+        .st-key-speed_panel [data-testid="stMetricValue"] {
+            color: white !important;
+            font-size: 25px;
+        }
+
+        .st-key-true_heading_panel [data-testid="stMetricLabel"],
+        .st-key-speed_panel [data-testid="stMetricLabel"] {
+            font-size: 16px;
+        }
+
+        /* Information */
+        .st-key-information {
+            min-height: 95px;
+        }
+
+        .st-key-information p {
+            color: white !important;
+            font-size: 16px;
+        }
+
+        /* Buttons */
+        .st-key-windy_panel .stLinkButton a {
+            width: 100%;
+            justify-content: center;
+            background-color: #5082bb;
+            color: white;
+            border: none;
+            font-size: 18px;
+        }
+
+        /* Reduce vertical space */
+        .st-key-boat_key_panel [data-testid="stTextInput"],
+        .st-key-boat_name_panel [data-testid="stTextInput"],
+        .st-key-skipper_panel [data-testid="stTextInput"] {
+            margin-bottom: 0;
+        }
+        </style>
+    """, unsafe_allow_html=True)
+
+    # ---------------------------------------------------------
+    # 3. MAIN LAYOUT
+    # ---------------------------------------------------------
+    # Small top margin to prevent clipping
+    st.markdown(
+        "<div style='height:15px'></div>",
+        unsafe_allow_html=True
+    )
+    map_col, control_col = st.columns(
+        [2.15, 1],
+        gap="large"
+    )
+
+    # =========================================================
+    # 4. MAP
+    # =========================================================
+
+    with map_col:
+
+        m = folium.Map(
+            location=[latitude, longitude],
+            zoom_start=13,
+            control_scale=True,
+            tiles=None
+        )
+
+        folium.TileLayer(
+            tiles=(
+                "https://server.arcgisonline.com/ArcGIS/"
+                "rest/services/World_Imagery/MapServer/tile/"
+                "{z}/{y}/{x}"
+            ),
+            attr="Tiles © Esri",
+            name="Satellite"
+        ).add_to(m)
+
+        # -----------------------------------------------------
+        # 5 NM CIRCLE
+        # -----------------------------------------------------
+
+        radius = 5 * 1852
+
+        folium.Circle(
+            location=[latitude, longitude],
+            radius=radius,
+            color="blue",
+            weight=1,
+            fill=False,
+            tooltip="5 NM"
+        ).add_to(m)
+
+        # -----------------------------------------------------
+        # RADIAL LINES
+        # -----------------------------------------------------
+
+        def DestinationPoint(lat, lon, bearing, distance):
+
+            R = 6371000
+
+            lat1 = math.radians(lat)
+            lon1 = math.radians(lon)
+            brng = math.radians(bearing)
+
+            d = distance / R
+
+            lat2 = math.asin(
+                math.sin(lat1) * math.cos(d)
+                + math.cos(lat1) * math.sin(d)
+                * math.cos(brng)
+            )
+
+            lon2 = lon1 + math.atan2(
+                math.sin(brng) * math.sin(d)
+                * math.cos(lat1),
+                math.cos(d)
+                - math.sin(lat1) * math.sin(lat2)
+            )
+
+            return [
+                math.degrees(lat2),
+                math.degrees(lon2)
+            ]
+
+        # -----------------------------------------------------
+        # CIRCLE TICKS - every 10 degrees
+        # -----------------------------------------------------
+        
+        tick_length = 200       # Total tick length in metres
+        half_tick = tick_length / 2
+        
+        for angle in range(0, 360, 10):
+        
+            # Start and end points around the circle circumference
+            start_point = DestinationPoint(
+                latitude,
+                longitude,
+                angle,
+                radius - half_tick
+            )
+        
+            end_point = DestinationPoint(
+                latitude,
+                longitude,
+                angle,
+                radius + half_tick
+            )
+        
+            folium.PolyLine(
+                locations=[
+                    start_point,
+                    end_point
+                ],
+                color="blue",
+                weight=2,
+                opacity=0.9
+            ).add_to(m)
+
+
+        # -----------------------------------------------------
+        # NEXT WAYPOINT ZONE
+        # -----------------------------------------------------
+
+        if isinstance(waypoints, dict):
+
+            # Get the last waypoint already passed
+            last_waypoint = int(
+                boat_data.get("last_waypoint", 0)
+            )
+
+            # Build waypoint list from dictionary
+            waypoint_list = []
+
+            for number, lat, lon, waypoint_radius in zip(
+                waypoints.get("number", []),
+                waypoints.get("latitude", []),
+                waypoints.get("longitude", []),
+                waypoints.get("radius", [])
+            ):
+                waypoint_list.append({
+                    "number": int(number),
+                    "latitude": float(lat),
+                    "longitude": float(lon),
+                    "radius": float(waypoint_radius)
+                })
+
+            if waypoint_list:
+
+                # Find the next waypoint
+                next_waypoints = [
+                    wp for wp in waypoint_list
+                    if wp["number"] > last_waypoint
+                ]
+
+                if next_waypoints:
+                    waypoint = min(
+                        next_waypoints,
+                        key=lambda wp: wp["number"]
+                    )
+                else:
+                    # No next waypoint: display the last one
+                    waypoint = max(
+                        waypoint_list,
+                        key=lambda wp: wp["number"]
+                    )
+
+                wp_number = waypoint["number"]
+                wp_lat = waypoint["latitude"]
+                wp_lon = waypoint["longitude"]
+
+                # Convert radius from nautical miles to metres
+                wp_radius = waypoint["radius"] * 1852
+
+                # Draw waypoint passage zone
+                folium.Circle(
+                    location=[wp_lat, wp_lon],
+                    radius=wp_radius,
+                    color="lime",
+                    weight=3,
+                    fill=False,
+                    tooltip=(
+                        f"Next waypoint: {wp_number}<br>"
+                    )
+                ).add_to(m)
+
+        # -----------------------------------------------------
+        # USER BOAT
+        # -----------------------------------------------------
+
+        triangle = DrawBoatTriangle(
+            latitude,
+            longitude,
+            boat_length,
+            heading
+        )
+
+        coordinates = list(zip(
+            triangle["latitude"],
+            triangle["longitude"]
+        ))
+
+        folium.Polygon(
+            locations=coordinates,
+            color="red",
+            weight=2,
+            fill=True,
+            fill_color="red",
+            fill_opacity=1,
+            tooltip=boat_name
+        ).add_to(m)
+
+        # -----------------------------------------------------
+        # AIS VESSELS
+        # -----------------------------------------------------
+
+        def GetAISValue(key, index, default=None):
+
+            values = AIS_data.get(
+                key,
+                AIS_data.get(key.lower(), [])
+            )
+
+            if isinstance(values, list) and index < len(values):
+                value = values[index]
+
+                if value is not None:
+                    return value
+
+            return default
+
+        if isinstance(AIS_data, dict):
+
+            ais_latitudes = AIS_data.get(
+                "latitude",
+                AIS_data.get("Latitude", [])
+            )
+
+            for i in range(len(ais_latitudes)):
+
+                ais_lat = GetAISValue("latitude", i)
+                ais_lon = GetAISValue("longitude", i)
+
+                if ais_lat is None or ais_lon is None:
+                    continue
+
+                ais_name = GetAISValue("name", i, "Unknown")
+                ais_length = float(GetAISValue("length", i, 10))
+                ais_speed = float(GetAISValue("speed", i, 0))
+                ais_heading = float(GetAISValue("heading", i, 0))
+
+                triangle = DrawBoatTriangle(
+                    float(ais_lat),
+                    float(ais_lon),
+                    ais_length,
+                    ais_heading
+                )
+
+                coordinates = list(zip(
+                    triangle["latitude"],
+                    triangle["longitude"]
+                ))
+
+                tooltip = (
+                    f"Name: {html.escape(str(ais_name))}<br>"
+                    f"Length: {ais_length:.1f} m<br>"
+                    f"Speed: {ais_speed * 1.943844:.1f} knots"
+                )
+
+                folium.Polygon(
+                    locations=coordinates,
+                    color="orange",
+                    weight=1,
+                    fill=True,
+                    fill_color="orange",
+                    fill_opacity=0.8,
+                    tooltip=folium.Tooltip(tooltip)
+                ).add_to(m)
+
+        # -----------------------------------------------------
+        # DISPLAY MAP
+        # -----------------------------------------------------
+
+        st_folium(
+            m,
+            width=None,
+            height=680,
+            key="copernisail_map",
+            returned_objects=[]
+        )
+
+    # =========================================================
+    # 5. RIGHT CONTROL PANEL
+    # =========================================================
+
+    with control_col:
+
+        # -----------------------------------------------------
+        # BOAT KEY
+        # -----------------------------------------------------
+
+        with st.container(key="boat_key_panel"):
+
+            st.text_input(
+                "Boat Key",
+                value=boat_data.get("boat_key", ""),
+                type="password",
+                key="boat_key",
+                label_visibility="visible"
+            )
+
+        # -----------------------------------------------------
+        # BOAT NAME
+        # -----------------------------------------------------
+
+        with st.container(key="boat_name_panel"):
+
+            st.text_input(
+                "Boat Name",
+                value=boat_name,
+                key="boat_name"
+            )
+
+        # -----------------------------------------------------
+        # SKIPPER NAME
+        # -----------------------------------------------------
+
+        with st.container(key="skipper_panel"):
+
+            st.text_input(
+                "Skipper name",
+                value=boat_data.get("skipper_name", ""),
+                key="skipper_name"
+            )
+
+        # -----------------------------------------------------
+        # TARGET HEADING AND TACK
+        # -----------------------------------------------------
+
+        nav_col1, nav_col2 = st.columns(2, gap="small")
+
+        with nav_col1:
+
+            with st.container(key="heading_panel"):
+
+                st.number_input(
+                    "Target heading (°)",
+                    min_value=-359,
+                    max_value=359,
+                    value=int(boat_data.get("heading_target", 0)),
+                    step=1,
+                    format="%d",
+                    key="heading_target"
+                )
+
+        with nav_col2:
+        
+            with st.container(key="tack_panel"):
+        
+                tack = boat_data.get("tack", "stopped").lower()
+        
+                if tack not in ["port", "starboard", "stopped"]:
+                    tack = "port"
+        
+                options = ["port", "stopped", "starboard"]
+        
+                st.radio(
+                    "Tack",
+                    options=options,
+                    index=options.index(tack),
+                    format_func=lambda x: {
+                        "port": "Port",
+                        "stopped": "Stop",
+                        "starboard": "Starboard"
+                    }[x],
+                    key="tack",
+                    horizontal=True
+                )
+
+        # -----------------------------------------------------
+        # TRUE HEADING AND SPEED
+        # -----------------------------------------------------
+
+        nav_col1, nav_col2 = st.columns(2, gap="small")
+
+        with nav_col1:
+
+            with st.container(key="true_heading_panel"):
+
+                st.metric(
+                    "True heading",
+                    f"{heading:.0f} °"
+                )
+
+        with nav_col2:
+
+            with st.container(key="speed_panel"):
+
+                st.metric(
+                    "True speed",
+                    f"{speed_knots:.1f} kn"
+                )
+
+        # -----------------------------------------------------
+        # WINDY LINK
+        # -----------------------------------------------------
+
+        windy_url = (
+            f"https://www.windy.com/{latitude}/{longitude}"
+            f"?{latitude},{longitude},11"
+        )
+
+        with st.container(key="windy_panel"):
+
+            st.link_button(
+                "Forecast",
+                windy_url,
+                use_container_width=True
+            )
+
+        # -----------------------------------------------------
+        # INFORMATION
+        # -----------------------------------------------------
+
+        with st.container(key="information"):
+
+            st.markdown("**Information**")
+
+            st.write(
+                boat_data.get(
+                    "information",
+                    "Welcome on board"
+                )
+            )
+
+def GetUserInput(boat_data):
+    # ---------------------------------------------------------
+    # RETURN USER INPUTS
+    # ---------------------------------------------------------
+    boat_data["boat_key"]= st.session_state.get("boat_key", "ABC123")
+    boat_data["boat_name"]= st.session_state.get("boat_name", "Z")
+    boat_data["skipper_name"]=st.session_state.get("skipper_name", "Z")
+    boat_data["heading_target"]=float(st.session_state.get("heading_target", 0))
+    boat_data["tack"]=st.session_state.get("tack", "stopped")
+    return boat_data
+
+if "waypoints" not in st.session_state:
+    st.session_state.waypoints =GetWaypoint()
+    waypoints=st.session_state.waypoints
+if "BoatData" not in st.session_state:
+    st.session_state.BoatData = MakeBoat("0", waypoints)
+if "boat_key" in st.session_state:
+    if ValidKey(st.session_state.boat_key):
+        st.session_state.BoatData=GetMyBoat(st.session_state.boat_key)
+    st.session_state.BoatData = GetUserInput(st.session_state.BoatData)
+AisData={}
+print("DEBUG: Init done", flush=True)
+if "firstLoop" not in st.session_state:
+    st.session_state.firstLoop = True
+if "oldKey" not in st.session_state:
+    st.session_state.oldKey = "0"
+
+@st.fragment(run_every="60s")
+def MainLoop():
+    print("DEBUG: MainLoop start", flush=True)
+    waypoints=st.session_state.waypoints
+    BoatData = st.session_state.BoatData
+    if not st.session_state.firstLoop:
+        BoatData = GetUserInput(BoatData)
+        print('DEBUG: GetUserInput(BoatData) done', flush=True)
+    key=BoatData["boat_key"]
+    if ValidKey(key):
+        print(f'DEBUG: BoatData["boat_key"] {key} validated', flush=True)
+        if key!=st.session_state.oldKey:
+            print('DEBUG: key!=st.session_state.oldKey', flush=True)
+            BoatData=GetMyBoat(key)
+            st.session_state.boat_name=BoatData["boat_name"]
+            st.session_state.skipper_name=BoatData["skipper_name"]
+            st.session_state.heading_target=float(BoatData["heading_target"])
+            st.session_state.tack=BoatData["tack"]            
+            st.session_state.information=BoatData["information"]   
+            st.session_state.oldKey=key
+            print(f'DEBUG: BoatData loaded {key}', flush=True)
+        if BoatData is None:
+            BoatData = MakeBoat(key,waypoints)
+            print(f"DEBUG: New boat {key} created", flush=True)
+    else:
+        BoatData["information"]="Boat key not valid"
+        print(f'DEBUG: BoatData["boat_key"] {key} NOT valid', flush=True)
+    AisData= GetAisData(BoatData["latitude"],BoatData["longitude"])
+    if datetime.now(timezone.utc) - datetime.fromisoformat(BoatData.get("meteo_update_time")) < timedelta(minutes=10):
+        print("", flush=True)
+    else:
+        wind_speed,wind_direction=GetWind(BoatData["latitude"],BoatData["longitude"])
+        BoatData["wind_speed"]=wind_speed
+        BoatData["wind_direction"]=wind_direction
+        current_speed,current_direction=GetCurrent(BoatData["latitude"],BoatData["longitude"])
+        BoatData["current_speed"]=current_speed
+        BoatData["current_direction"]=current_direction
+        BoatData["meteo_update_time"]=datetime.now(timezone.utc).isoformat()
+        print("Meteo updated", flush=True)  
+    while datetime.now(timezone.utc) - datetime.fromisoformat(BoatData.get("last_update_time")) >= timedelta(seconds=10):
+        newTime= (datetime.fromisoformat(BoatData["last_update_time"])+timedelta(seconds=10))
+        BoatData, AisData=SimulateMovement(newTime.isoformat(), BoatData, AisData)
+        collision=CheckCollision(BoatData, AisData)
+        if len(collision)>0:
+            print(f"DEBUG: Collision detected with boat {collision}", flush=True)
+            BoatData["information"]=f"Collistion with {collision["name"]}"
+            BoatData["latitude"]=waypoints["latitude"][0]
+            BoatData["longitude"]=waypoints["longitude"][0]
+            BoatData["tack"]="stopped"
+            st.session_state.tack=BoatData["tack"] 
+            BoatData["last_waypoint"]=0
+        if CheckAground(BoatData["latitude"],BoatData["longitude"]):
+            print("DEBUG: Aground detected", flush=True)  
+            BoatData["information"]="The boat ran aground"
+            BoatData["latitude"]=waypoints["latitude"][0]
+            BoatData["longitude"]=waypoints["longitude"][0]
+            BoatData["tack"]="stopped"
+            st.session_state.tack=BoatData["tack"] 
+            BoatData["last_waypoint"]=0        
+        waypoint=CheckWaypoint(BoatData["latitude"],BoatData["longitude"],waypoints)
+        if (waypoint==0) and (int(BoatData["last_waypoint"])==0):
+            BoatData["last_waypoint"]=1
+            BoatData["start_time"]=datetime.now(timezone.utc).isoformat()
+            BoatData["information"]=f"Race to waypoint 2 !"
+        if (waypoint>1) and (waypoint>int(BoatData["last_waypoint"])):
+            BoatData["last_waypoint"]=waypoint
+            print(f"Waypoint {waypoint} reached", flush=True) 
+            BoatData["information"]=f"Race to waypoint {waypoint+1} !"
+        if waypoint==int(waypoints["number"][-1]):
+            # Calculate elapsed travel time
+            start_time = datetime.fromisoformat(BoatData["start_time"])
+            travel_time = (newTime - start_time).total_seconds()
+            # Update best time if this is a new record
+            if (BoatData.get("best_time_to_arrival") == 0) or (travel_time < BoatData.get("best_time_to_arrival")):
+                BoatData["best_time_to_arrival"] = travel_time
+            hours = int(travel_time // 3600)
+            minutes = int((travel_time % 3600) // 60)
+            BoatData["information"]=f"You finished in: {hours}h {minutes}min"
+            BoatData["latitude"]=waypoints["latitude"][0]
+            BoatData["longitude"]=waypoints["longitude"][0]
+            BoatData["tack"]="stopped"
+            st.session_state.tack=BoatData["tack"] 
+            BoatData["last_waypoint"]=0   
+    if ValidKey(key):
+        SaveBoat(BoatData)
+        print(f"DEBUG: BoatData {key} saved", flush=True)
+
+    DrawInterface(BoatData, AisData, waypoints)
+    st.session_state.firstLoop = False
+    st.session_state.BoatData=BoatData
+    return
+    
+MainLoop()

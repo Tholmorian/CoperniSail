@@ -1441,10 +1441,10 @@ if "boat_key" in st.session_state:
     if ValidKey(st.session_state.boat_key):
         st.session_state.BoatData=GetMyBoat(st.session_state.boat_key)
     st.session_state.BoatData = GetUserInput(st.session_state.BoatData)
+    if "oldKey" not in st.session_state:
+        st.session_state.oldKey = st.session_state.boat_key
 AisData={}
 print("DEBUG: Init done", flush=True)
-if "firstLoop" not in st.session_state:
-    st.session_state.firstLoop = True
 if "oldKey" not in st.session_state:
     st.session_state.oldKey = "0"
 
@@ -1453,7 +1453,7 @@ def MainLoop():
     print("DEBUG: MainLoop start", flush=True)
     waypoints=st.session_state.waypoints
     BoatData = st.session_state.BoatData
-    if not st.session_state.firstLoop:
+    if "boat_key" in st.session_state:
         BoatData = GetUserInput(BoatData)
         print('DEBUG: GetUserInput(BoatData) done', flush=True)
     key=BoatData["boat_key"]
@@ -1534,9 +1534,7 @@ def MainLoop():
     if ValidKey(key):
         SaveBoat(BoatData)
         print(f"DEBUG: BoatData {key} saved", flush=True)
-
     DrawInterface(BoatData, AisData, waypoints)
-    st.session_state.firstLoop = False
     st.session_state.BoatData=BoatData
     return
     

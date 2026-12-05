@@ -1481,9 +1481,7 @@ def MainLoop():
     else:
         BoatData["information"]="Boat key not valid"
         print(f'DEBUG: BoatData["boat_key"] {key} NOT valid', flush=True)
-    if datetime.now(timezone.utc) - datetime.fromisoformat(BoatData.get("last_update_time")) < timedelta(minutes=1):
-        print("", flush=True)
-        AisData= GetAisData(BoatData["latitude"],BoatData["longitude"])
+    AisData= GetAisData(BoatData["latitude"],BoatData["longitude"])
     if datetime.now(timezone.utc) - datetime.fromisoformat(BoatData.get("meteo_update_time")) < timedelta(minutes=10):
         print("", flush=True)
     else:

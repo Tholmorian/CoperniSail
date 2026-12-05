@@ -622,29 +622,39 @@ def SimulateMovement(time, boat_data, AIS_data):
         max_angle = float(boat_data.get("max_wind_angle", 180))
 
         # Avoid invalid wind-angle limits.
+
         min_angle = max(0.0, min(180.0, min_angle))
         max_angle = max(0.0, min(180.0, max_angle))
-
         if min_angle > max_angle:
             min_angle, max_angle = max_angle, min_angle
 
         # Signed angle between wind direction and target heading.
         relative_target = _signed_angle(target - wind_direction)
-
         if tack == "port":
-            # Port tack: wind comes from the port side.
-            relative_heading = min(max(relative_target, min_angle), max_angle)
-
+            # Port tack: wind comes from the port side. positive result
+            if relative_target>max_angle:
+                relative_heading=max_angle
+            elif relative_target<-90:
+                relative_heading=max_angle
+            elif relative_target<min_angle:
+                relative_heading=min_angle
+            else :
+                relative_heading=relative_target
         elif tack == "starboard":
-            # Starboard tack: wind comes from the starboard side.
-            relative_heading = min(max(relative_target, -max_angle), -min_angle)
-
+            # Starboard tack: wind comes from the starboard side. negative result
+            if relative_target<-max_angle:
+                relative_heading=-max_angle
+            elif relative_target>90:
+                relative_heading=-max_angle
+            elif relative_target>-min_angle:
+                relative_heading=-min_angle
+            else :
+                relative_heading=relative_target
         else:
             # Unknown tack: keep the boat stopped.
             return _normalize_angle(float(boat_data.get("heading", 0)))
 
         return _normalize_angle(wind_direction + relative_heading)
-
 
     def _get_ais_key(AIS_data, *names):
         """Find an AIS field, accepting lowercase and specification names."""
@@ -1032,8 +1042,7 @@ def DrawInterface(boat_data, AIS_data,waypoints):
             radius=radius,
             color="blue",
             weight=1,
-            fill=False,
-            tooltip="5 NM"
+            fill=False
         ).add_to(m)
 
         # -----------------------------------------------------

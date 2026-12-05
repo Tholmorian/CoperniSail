@@ -1462,10 +1462,9 @@ def MainLoop():
     BoatData = st.session_state.BoatData
     if "boat_key" in st.session_state:
         BoatData = GetUserInput(BoatData)
-        print('DEBUG: GetUserInput(BoatData) done', flush=True)
+        print(f'DEBUG: BoatData["heading_target"] {BoatData["heading_target"]}', flush=True)
     key=BoatData["boat_key"]
     if ValidKey(key):
-        print(f'DEBUG: BoatData["boat_key"] {key} validated', flush=True)
         if key!=st.session_state.oldKey:
             print('DEBUG: key!=st.session_state.oldKey', flush=True)
             BoatData=GetMyBoat(key)

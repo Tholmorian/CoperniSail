@@ -1498,7 +1498,6 @@ def MainLoop():
     while datetime.now(timezone.utc) - datetime.fromisoformat(BoatData.get("last_update_time")) >= timedelta(seconds=10):
         newTime= (datetime.fromisoformat(BoatData["last_update_time"])+timedelta(seconds=10))
         BoatData, AisData=SimulateMovement(newTime.isoformat(), BoatData, AisData)
-        print("DEBUG: Simulation done", flush=True)  
         collision=CheckCollision(BoatData, AisData)
         if len(collision)>0:
             print(f"DEBUG: Collision detected with boat {collision}", flush=True)

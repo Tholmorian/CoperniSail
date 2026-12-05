@@ -801,9 +801,6 @@ def SimulateMovement(time, boat_data, AIS_data):
 
     return boat_data, AIS_data
 
-
-import math
-
 def CheckWaypoint(latitude, longitude, waypoints):
     """
     Check if the boat is inside a waypoint passage zone.
@@ -1103,6 +1100,7 @@ def DrawInterface(boat_data, AIS_data,waypoints):
                 color="blue",
                 weight=2,
                 opacity=0.9
+                tooltip=f"{angle}°",
             ).add_to(m)
 
 

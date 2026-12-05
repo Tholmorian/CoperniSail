@@ -1099,8 +1099,8 @@ def DrawInterface(boat_data, AIS_data,waypoints):
                 ],
                 color="blue",
                 weight=2,
-                opacity=0.9
-                tooltip=f"{angle}°",
+                opacity=0.9,
+                tooltip=f"{angle}°"
             ).add_to(m)
 
 

@@ -1421,7 +1421,7 @@ def DrawInterface(boat_data, AIS_data,waypoints):
 
                 st.link_button(
                     "Wind forecast",
-                    f"https://www.windy.com/?{latitude}/{longitude},11",
+                    f"https://www.windy.com/{latitude}/{longitude}?{latitude},{longitude},11",
                     use_container_width=True
                 )
 

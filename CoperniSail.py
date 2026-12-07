@@ -982,7 +982,15 @@ def DrawInterface(boat_data, AIS_data,waypoints):
         }
 
         /* Buttons */
-        .st-key-windy_panel .stLinkButton a {
+        .st-key-forecast_wind_panel .stLinkButton a {
+            width: 100%;
+            justify-content: center;
+            background-color: #5082bb;
+            color: white;
+            border: none;
+            font-size: 18px;
+        }
+        .st-key-forecast_current_panel .stLinkButton a {
             width: 100%;
             justify-content: center;
             background-color: #5082bb;

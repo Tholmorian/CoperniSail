@@ -1404,18 +1404,28 @@ def DrawInterface(boat_data, AIS_data,waypoints):
         # WINDY LINK
         # -----------------------------------------------------
 
-        windy_url = (
-            f"https://www.windy.com/{latitude}/{longitude}"
-            f"?{latitude},{longitude},11"
-        )
+        nav_col1, nav_col2 = st.columns(2, gap="small")
 
-        with st.container(key="windy_panel"):
+        with nav_col1:
 
-            st.link_button(
-                "Forecast",
-                windy_url,
-                use_container_width=True
-            )
+            with st.container(key="forecast_wind_panel"):
+
+                st.link_button(
+                    "Wind forecast",
+                    f"https://www.windy.com/{latitude}/{longitude},11",
+                    use_container_width=True
+                )
+
+        with nav_col2:
+
+            with st.container(key="speed_panel"):
+
+                st.link_button(
+                    "Current forecast",
+                    f"https://www.windy.com/-Currents-currents?currents,{latitude},{longitude},11",
+                    use_container_width=True
+                )
+
 
         # -----------------------------------------------------
         # INFORMATION

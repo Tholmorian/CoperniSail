@@ -1029,7 +1029,7 @@ def DrawInterface(boat_data, AIS_data,waypoints):
 
         m = folium.Map(
             location=[latitude, longitude],
-            zoom_start=13,
+            zoom_start=12,
             control_scale=True,
             tiles=None
         )

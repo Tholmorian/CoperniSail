@@ -920,7 +920,7 @@ def DrawInterface(boat_data, AIS_data,waypoints):
         .st-key-boat_key_panel,
         .st-key-boat_name_panel,
         .st-key-skipper_panel,
-        .st-key-heading_panel,
+        .st-key-heading_target_panel,
         .st-key-tack_panel,
         .st-key-true_heading_panel,
         .st-key-speed_panel,
@@ -939,7 +939,7 @@ def DrawInterface(boat_data, AIS_data,waypoints):
         .st-key-boat_key_panel label,
         .st-key-boat_name_panel label,
         .st-key-skipper_panel label,
-        .st-key-heading_panel label,
+        .st-key-heading_target_panel label,
         .st-key-tack_panel label {
             color: white !important;
             font-size: 15px;
@@ -949,7 +949,7 @@ def DrawInterface(boat_data, AIS_data,waypoints):
         .st-key-boat_key_panel input,
         .st-key-boat_name_panel input,
         .st-key-skipper_panel input,
-        .st-key-heading_panel input {
+        .st-key-heading_target_panel input {
             text-align: center;
             font-size: 17px;
         }
@@ -1349,7 +1349,7 @@ def DrawInterface(boat_data, AIS_data,waypoints):
 
         with nav_col1:
 
-            with st.container(key="heading_panel"):
+            with st.container(key="heading_target_panel"):
 
                 st.number_input(
                     "Target heading (°)",

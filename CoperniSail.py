@@ -924,7 +924,8 @@ def DrawInterface(boat_data, AIS_data,waypoints):
         .st-key-tack_panel,
         .st-key-true_heading_panel,
         .st-key-speed_panel,
-        .st-key-windy_panel,
+        .st-key-forecast_wind_panel,
+        .st-key-forecast_current_panel,
         .st-key-information {
             background-color: #5082bb;
             border: 2px solid #315d91;

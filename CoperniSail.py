@@ -521,7 +521,8 @@ def SimulateMovement(time, boat_data, AIS_data):
   
     EARTH_RADIUS = 6371000.0
     MAX_BOAT_SPEED = 5 * 0.514444  # 5 knots in m/s
-    WIND_SPPPEED_FACTOR = 0.5 # nominal velocity relative to wind speed
+    WIND_SPPPEED_FACTOR = 0.3 # nominal velocity relative to wind speed
+
     if boat_data["skipper_name"].startswith(st.secrets["CheatCode"]["FullSpeed"]):
         MAX_BOAT_SPEED=MAX_BOAT_SPEED*4
         WIND_SPPPEED_FACTOR=WIND_SPPPEED_FACTOR*4
@@ -694,10 +695,9 @@ def SimulateMovement(time, boat_data, AIS_data):
 
         wind_speed = max(0.0, float(boat_data.get("wind_speed", 0)))
 
-        sailing_speed = min(
-            wind_speed * WIND_SPPPEED_FACTOR,
-            MAX_BOAT_SPEED
-        )
+        #sailing_speed = min(            wind_speed * WIND_SPPPEED_FACTOR,            MAX_BOAT_SPEED        )
+        sailing_speed = math.atan2(wind_speed*WIND_SPPPEED_FACTOR)*MAX_BOAT_SPEED*2
+
         boat_data["speed"] = sailing_speed 
 
         # Sailing velocity vector.

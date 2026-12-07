@@ -275,7 +275,7 @@ def GetCurrent(latitude,longitude):
     eastward_current = point_data_curr["uo"].values[0]
     northward_current = point_data_curr["vo"].values[0]
     current_speed=(eastward_current**2+northward_current**2)**0.5
-    angle_rad = math.atan2(eastward_current, northward_current)
+    angle_rad = math.atan(eastward_current, northward_current)
     current_direction = math.degrees(angle_rad) % 360
   except Exception as e:
     current_speed, current_direction = 0,0

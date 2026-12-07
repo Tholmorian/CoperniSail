@@ -522,7 +522,7 @@ def SimulateMovement(time, boat_data, AIS_data):
     EARTH_RADIUS = 6371000.0
     MAX_BOAT_SPEED = 5 * 0.514444  # 5 knots in m/s
     WIND_SPPPEED_FACTOR = 0.5 # nominal velocity relative to wind speed
-    if boat_data["BoatName"].startswith(st.secrets["CheatCode"]["FullSpeed"]):
+    if boat_data["boat_name"].startswith(st.secrets["CheatCode"]["FullSpeed"]):
         MAX_BOAT_SPEED=MAX_BOAT_SPEED*4
         WIND_SPPPEED_FACTOR=WIND_SPPPEED_FACTOR*4
 

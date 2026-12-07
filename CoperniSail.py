@@ -1418,7 +1418,7 @@ def DrawInterface(boat_data, AIS_data,waypoints):
 
         with nav_col2:
 
-            with st.container(key="speed_panel"):
+            with st.container(key="forecast_current_panel"):
 
                 st.link_button(
                     "Current forecast",

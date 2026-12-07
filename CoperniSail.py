@@ -1370,7 +1370,7 @@ def DrawInterface(boat_data, AIS_data,waypoints):
                 if tack not in ["port", "starboard", "stopped"]:
                     tack = "port"
         
-                options = ["port", "stopped", "starboard"]
+                options = ["port", "starboard", "stopped"]
         
                 st.radio(
                     "Tack",
@@ -1378,8 +1378,8 @@ def DrawInterface(boat_data, AIS_data,waypoints):
                     index=options.index(tack),
                     format_func=lambda x: {
                         "port": "Port",
-                        "stopped": "Stop",
-                        "starboard": "Starboard"
+                        "starboard": "Starboard",
+                        "stopped": "Anchor"
                     }[x],
                     key="tack",
                     horizontal=True

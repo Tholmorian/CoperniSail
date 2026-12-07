@@ -1475,7 +1475,7 @@ def MainLoop():
             st.session_state.boat_name=BoatData["boat_name"]
             st.session_state.skipper_name=BoatData["skipper_name"]
             st.session_state.heading_target=float(BoatData["heading_target"])
-            st.session_state.tack=BoatData["tack"]            
+            st.session_state.tack=BoatData["tack"]         
             st.session_state.information=BoatData["information"]   
             st.session_state.oldKey=key
             print(f'DEBUG: BoatData loaded {key}', flush=True)
@@ -1499,7 +1499,11 @@ def MainLoop():
         print("Meteo updated", flush=True)  
     while datetime.now(timezone.utc) - datetime.fromisoformat(BoatData.get("last_update_time")) >= timedelta(seconds=10):
         newTime= (datetime.fromisoformat(BoatData["last_update_time"])+timedelta(seconds=10))
-        BoatData, AisData=SimulateMovement(newTime.isoformat(), BoatData, AisData)
+        if datetime.now(timezone.utc) - datetime.fromisoformat(BoatData.get("last_update_time")) <= timedelta(minutes=10):
+            BoatData, AisData=SimulateMovement(newTime.isoformat(), BoatData, AisData)
+        else:
+            BoatData["tack"]="stopped"
+            st.session_state.tack=BoatData["tack"] 
         collision=CheckCollision(BoatData, AisData)
         if len(collision)>0:
             print(f"DEBUG: Collision detected with boat {collision}", flush=True)

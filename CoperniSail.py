@@ -1473,7 +1473,8 @@ if "boat_key" in st.session_state:
     st.session_state.BoatData = GetUserInput(st.session_state.BoatData)
     if "oldKey" not in st.session_state:
         st.session_state.oldKey = st.session_state.boat_key
-AisData={}
+if "AisData" not in st.session_state:
+    set.session_state.AisData={}
 print("DEBUG: Init done", flush=True)
 if "oldKey" not in st.session_state:
     st.session_state.oldKey = "0"
@@ -1504,7 +1505,9 @@ def MainLoop():
     else:
         BoatData["information"]="Boat key not valid"
         print(f'DEBUG: BoatData["boat_key"] {key} NOT valid', flush=True)
+    #if st.session_state.AisData().
     AisData= GetAisData(BoatData["latitude"],BoatData["longitude"])
+    print(f'DEBUG: AisData {AisData}', flush=True)
     if datetime.now(timezone.utc) - datetime.fromisoformat(BoatData.get("meteo_update_time")) < timedelta(minutes=10):
         print("", flush=True)
     else:

@@ -1474,7 +1474,7 @@ if "boat_key" in st.session_state:
     if "oldKey" not in st.session_state:
         st.session_state.oldKey = st.session_state.boat_key
 if "AisData" not in st.session_state:
-    set.session_state.AisData={}
+    session_state.AisData={}
 print("DEBUG: Init done", flush=True)
 if "oldKey" not in st.session_state:
     st.session_state.oldKey = "0"

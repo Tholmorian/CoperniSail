@@ -329,7 +329,7 @@ def GetAisData(latitude,longitude):
       AisData["update_time"].append(props.get("seen"))
       AisData["length"].append(props.get("length"))
       AisData["name"].append(props.get("name"))
-    AisData["request_time"]=datetime.now_utc.isoformat()
+    AisData["request_time"]=datetime.now(timezone.utc).isoformat()
     AisData["request_latitude"]=latitude
     AisData["request_longitude"]=longitude
   return AisData

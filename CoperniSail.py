@@ -1522,7 +1522,8 @@ def MainLoop():
             BoatData, AisData=SimulateMovement(newTime.isoformat(), BoatData, AisData)
         else:
             BoatData["tack"]="stopped"
-            st.session_state.tack=BoatData["tack"] 
+            st.session_state.tack=BoatData["tack"]
+            BoatData["last_update_time"]=datetime.now(timezone.utc).isoformat()
         collision=CheckCollision(BoatData, AisData)
         if len(collision)>0:
             print(f"DEBUG: Collision detected with boat {collision}", flush=True)

@@ -694,14 +694,19 @@ def SimulateMovement(time, boat_data, AIS_data):
 
         tack = str(boat_data.get("tack", "stopped")).lower()
 
-        # Sailing speed relative to the water.
+        if tack == "stopped":
+            sailing_speed = 0.0
+            ground_east=0.0
+            ground_north=0.0        # Sailing speed relative to the water.
+            boat_data["speed"] = 0 
+        else:
 
-        wind_speed = max(0.0, float(boat_data.get("wind_speed", 0)))
+            wind_speed = max(0.0, float(boat_data.get("wind_speed", 0)))
 
-        sailing_speed = min(wind_speed * WIND_SPEED_FACTOR,MAX_BOAT_SPEED)
-        #sailing_speed = math.atan(wind_speed*WIND_SPEED_FACTOR)*MAX_BOAT_SPEED/2
+            sailing_speed = min(wind_speed * WIND_SPEED_FACTOR,MAX_BOAT_SPEED)
+            #sailing_speed = math.atan(wind_speed*WIND_SPEED_FACTOR)*MAX_BOAT_SPEED/2
 
-        boat_data["speed"] = sailing_speed 
+            boat_data["speed"] = sailing_speed 
 
         # Sailing velocity vector.
         boat_east, boat_north = _heading_to_vector(
@@ -725,10 +730,7 @@ def SimulateMovement(time, boat_data, AIS_data):
         ground_east = boat_east + current_east
         ground_north = boat_north + current_north
 
-        if tack == "stopped":
-            sailing_speed = 0.0
-            ground_east=0.0
-            ground_north=0.0
+
 
         ground_speed = math.hypot(ground_east, ground_north)
 

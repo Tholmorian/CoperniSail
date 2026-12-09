@@ -1472,17 +1472,20 @@ if "waypoints" not in st.session_state:
     waypoints=st.session_state.waypoints
 if "BoatData" not in st.session_state:
     st.session_state.BoatData = MakeBoat("0", waypoints)
+    print("DEBUG: boat 0 made", flush=True)
 if "boat_key" in st.session_state:
+    print("DEBUG: key present", flush=True)
     if ValidKey(st.session_state.boat_key):
         st.session_state.BoatData=GetMyBoat(st.session_state.boat_key)
-    st.session_state.BoatData = GetUserInput(st.session_state.BoatData)
+        print("DEBUG: Boat loaded", flush=True)
+    #st.session_state.BoatData = GetUserInput(st.session_state.BoatData)
     if "oldKey" not in st.session_state:
         st.session_state.oldKey = st.session_state.boat_key
 if "AisData" not in st.session_state:
     st.session_state.AisData={}
-print("DEBUG: Init done", flush=True)
 if "oldKey" not in st.session_state:
     st.session_state.oldKey = "0"
+print("DEBUG: Init done", flush=True)
 
 @st.fragment(run_every="60s")
 def MainLoop():

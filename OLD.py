@@ -329,6 +329,9 @@ def GetAisData(latitude,longitude):
       AisData["update_time"].append(props.get("seen"))
       AisData["length"].append(props.get("length"))
       AisData["name"].append(props.get("name"))
+    AisData["request_time"]=datetime.now(timezone.utc).isoformat()
+    AisData["request_latitude"]=latitude
+    AisData["request_longitude"]=longitude
   return AisData
 
 
@@ -520,7 +523,12 @@ def SimulateMovement(time, boat_data, AIS_data):
     """
   
     EARTH_RADIUS = 6371000.0
-    MAX_BOAT_SPEED = 20.0 * 0.514444  # 5 knots in m/s
+    MAX_BOAT_SPEED = 5 * 0.514444  # 5 knots in m/s
+    WIND_SPEED_FACTOR = 0.5 # nominal velocity relative to wind speed
+
+    if boat_data["skipper_name"].startswith(st.secrets["CheatCode"]["FullSpeed"]):
+        MAX_BOAT_SPEED=MAX_BOAT_SPEED*4
+        WIND_SPEED_FACTOR=WIND_SPEED_FACTOR*4
 
     def _to_utc(value):
         """Convert a datetime or ISO timestamp to timezone-aware UTC."""
@@ -622,29 +630,39 @@ def SimulateMovement(time, boat_data, AIS_data):
         max_angle = float(boat_data.get("max_wind_angle", 180))
 
         # Avoid invalid wind-angle limits.
+
         min_angle = max(0.0, min(180.0, min_angle))
         max_angle = max(0.0, min(180.0, max_angle))
-
         if min_angle > max_angle:
             min_angle, max_angle = max_angle, min_angle
 
         # Signed angle between wind direction and target heading.
         relative_target = _signed_angle(target - wind_direction)
-
         if tack == "port":
-            # Port tack: wind comes from the port side.
-            relative_heading = min(max(relative_target, min_angle), max_angle)
-
+            # Port tack: wind comes from the port side. positive result
+            if relative_target>max_angle:
+                relative_heading=max_angle
+            elif relative_target<-90:
+                relative_heading=max_angle
+            elif relative_target<min_angle:
+                relative_heading=min_angle
+            else :
+                relative_heading=relative_target
         elif tack == "starboard":
-            # Starboard tack: wind comes from the starboard side.
-            relative_heading = min(max(relative_target, -max_angle), -min_angle)
-
+            # Starboard tack: wind comes from the starboard side. negative result
+            if relative_target<-max_angle:
+                relative_heading=-max_angle
+            elif relative_target>90:
+                relative_heading=-max_angle
+            elif relative_target>-min_angle:
+                relative_heading=-min_angle
+            else :
+                relative_heading=relative_target
         else:
             # Unknown tack: keep the boat stopped.
             return _normalize_angle(float(boat_data.get("heading", 0)))
 
         return _normalize_angle(wind_direction + relative_heading)
-
 
     def _get_ais_key(AIS_data, *names):
         """Find an AIS field, accepting lowercase and specification names."""
@@ -676,15 +694,19 @@ def SimulateMovement(time, boat_data, AIS_data):
 
         tack = str(boat_data.get("tack", "stopped")).lower()
 
-        # Sailing speed relative to the water.
+        if tack == "stopped":
+            sailing_speed = 0.0
+            ground_east=0.0
+            ground_north=0.0        # Sailing speed relative to the water.
+            boat_data["speed"] = 0 
+        else:
 
-        wind_speed = max(0.0, float(boat_data.get("wind_speed", 0)))
+            wind_speed = max(0.0, float(boat_data.get("wind_speed", 0)))
 
-        sailing_speed = min(
-            wind_speed / 0.5,
-            MAX_BOAT_SPEED
-        )
-        boat_data["speed"] = sailing_speed 
+            sailing_speed = min(wind_speed * WIND_SPEED_FACTOR,MAX_BOAT_SPEED)
+            #sailing_speed = math.atan(wind_speed*WIND_SPEED_FACTOR)*MAX_BOAT_SPEED/2
+
+            boat_data["speed"] = sailing_speed 
 
         # Sailing velocity vector.
         boat_east, boat_north = _heading_to_vector(
@@ -708,10 +730,7 @@ def SimulateMovement(time, boat_data, AIS_data):
         ground_east = boat_east + current_east
         ground_north = boat_north + current_north
 
-        if tack == "stopped":
-            sailing_speed = 0.0
-            ground_east=0.0
-            ground_north=0.0
+
 
         ground_speed = math.hypot(ground_east, ground_north)
 
@@ -801,8 +820,31 @@ def SimulateMovement(time, boat_data, AIS_data):
 
     return boat_data, AIS_data
 
+def CalcDistance(lat1,lon1,lat2,lon2): #returns distance in NM from position in degree
+    EARTH_RADIUS_NM = 3440.065
+    # Convert coordinates to radians
+    lat1 = math.radians(lat1)
+    lon1 = math.radians(lon1)
+    lat2 = math.radians(lat2)
+    lon2 = math.radians(lon2)
 
-import math
+    # Haversine distance
+    dlat = lat2 - lat1
+    dlon = lon2 - lon1
+
+    a = (
+        math.sin(dlat / 2)**2
+        + math.cos(lat1) * math.cos(lat2)
+        * math.sin(dlon / 2)**2
+    )
+
+    c = 2 * math.atan2(
+        math.sqrt(a),
+        math.sqrt(1 - a)
+    )
+
+    distance = EARTH_RADIUS_NM * c
+    return distance
 
 def CheckWaypoint(latitude, longitude, waypoints):
     """
@@ -829,7 +871,6 @@ def CheckWaypoint(latitude, longitude, waypoints):
         0 if no waypoint is reached.
     """
 
-    EARTH_RADIUS_NM = 3440.065
 
     for i in range(len(waypoints["number"])):
 
@@ -837,28 +878,7 @@ def CheckWaypoint(latitude, longitude, waypoints):
         wp_lon = waypoints["longitude"][i]
         radius = waypoints["radius"][i]
 
-        # Convert coordinates to radians
-        lat1 = math.radians(latitude)
-        lon1 = math.radians(longitude)
-        lat2 = math.radians(wp_lat)
-        lon2 = math.radians(wp_lon)
-
-        # Haversine distance
-        dlat = lat2 - lat1
-        dlon = lon2 - lon1
-
-        a = (
-            math.sin(dlat / 2)**2
-            + math.cos(lat1) * math.cos(lat2)
-            * math.sin(dlon / 2)**2
-        )
-
-        c = 2 * math.atan2(
-            math.sqrt(a),
-            math.sqrt(1 - a)
-        )
-
-        distance = EARTH_RADIUS_NM * c
+        distance=CalcDistance(latitude,longitude,wp_lat,wp_lon)
 
         # Check if boat is inside waypoint radius
         if distance <= radius:
@@ -878,8 +898,8 @@ def DrawInterface(boat_data, AIS_data,waypoints):
     latitude = float(boat_data["latitude"])
     longitude = float(boat_data["longitude"])
 
-    heading = float(boat_data.get("true_heading", 0))
-    speed = float(boat_data.get("true_speed", 0))
+    heading = float(boat_data.get("heading", 0))
+    speed = float(boat_data.get("speed", 0))
     speed_knots = speed * 1.943844
 
     boat_name = boat_data.get("boat_name", "My boat")
@@ -909,11 +929,12 @@ def DrawInterface(boat_data, AIS_data,waypoints):
         .st-key-boat_key_panel,
         .st-key-boat_name_panel,
         .st-key-skipper_panel,
-        .st-key-heading_panel,
+        .st-key-heading_target_panel,
         .st-key-tack_panel,
         .st-key-true_heading_panel,
         .st-key-speed_panel,
-        .st-key-windy_panel,
+        .st-key-forecast_wind_panel,
+        .st-key-forecast_current_panel,
         .st-key-information {
             background-color: #5082bb;
             border: 2px solid #315d91;
@@ -927,7 +948,7 @@ def DrawInterface(boat_data, AIS_data,waypoints):
         .st-key-boat_key_panel label,
         .st-key-boat_name_panel label,
         .st-key-skipper_panel label,
-        .st-key-heading_panel label,
+        .st-key-heading_target_panel label,
         .st-key-tack_panel label {
             color: white !important;
             font-size: 15px;
@@ -937,7 +958,7 @@ def DrawInterface(boat_data, AIS_data,waypoints):
         .st-key-boat_key_panel input,
         .st-key-boat_name_panel input,
         .st-key-skipper_panel input,
-        .st-key-heading_panel input {
+        .st-key-heading_target_panel input {
             text-align: center;
             font-size: 17px;
         }
@@ -970,7 +991,15 @@ def DrawInterface(boat_data, AIS_data,waypoints):
         }
 
         /* Buttons */
-        .st-key-windy_panel .stLinkButton a {
+        .st-key-forecast_wind_panel .stLinkButton a {
+            width: 100%;
+            justify-content: center;
+            background-color: #5082bb;
+            color: white;
+            border: none;
+            font-size: 18px;
+        }
+        .st-key-forecast_current_panel .stLinkButton a {
             width: 100%;
             justify-content: center;
             background-color: #5082bb;
@@ -1009,7 +1038,7 @@ def DrawInterface(boat_data, AIS_data,waypoints):
 
         m = folium.Map(
             location=[latitude, longitude],
-            zoom_start=13,
+            zoom_start=12,
             control_scale=True,
             tiles=None
         )
@@ -1035,8 +1064,7 @@ def DrawInterface(boat_data, AIS_data,waypoints):
             radius=radius,
             color="blue",
             weight=1,
-            fill=False,
-            tooltip="5 NM"
+            fill=False
         ).add_to(m)
 
         # -----------------------------------------------------
@@ -1102,7 +1130,8 @@ def DrawInterface(boat_data, AIS_data,waypoints):
                 ],
                 color="blue",
                 weight=2,
-                opacity=0.9
+                opacity=0.9,
+                tooltip=f"{angle}°"
             ).add_to(m)
 
 
@@ -1329,7 +1358,7 @@ def DrawInterface(boat_data, AIS_data,waypoints):
 
         with nav_col1:
 
-            with st.container(key="heading_panel"):
+            with st.container(key="heading_target_panel"):
 
                 st.number_input(
                     "Target heading (°)",
@@ -1350,7 +1379,7 @@ def DrawInterface(boat_data, AIS_data,waypoints):
                 if tack not in ["port", "starboard", "stopped"]:
                     tack = "port"
         
-                options = ["port", "stopped", "starboard"]
+                options = ["port", "starboard", "stopped"]
         
                 st.radio(
                     "Tack",
@@ -1358,8 +1387,8 @@ def DrawInterface(boat_data, AIS_data,waypoints):
                     index=options.index(tack),
                     format_func=lambda x: {
                         "port": "Port",
-                        "stopped": "Stop",
-                        "starboard": "Starboard"
+                        "starboard": "Starboard",
+                        "stopped": "Anchor"
                     }[x],
                     key="tack",
                     horizontal=True
@@ -1376,7 +1405,7 @@ def DrawInterface(boat_data, AIS_data,waypoints):
             with st.container(key="true_heading_panel"):
 
                 st.metric(
-                    "True heading",
+                    "Heading",
                     f"{heading:.0f} °"
                 )
 
@@ -1385,7 +1414,7 @@ def DrawInterface(boat_data, AIS_data,waypoints):
             with st.container(key="speed_panel"):
 
                 st.metric(
-                    "True speed",
+                    "Speed",
                     f"{speed_knots:.1f} kn"
                 )
 
@@ -1393,18 +1422,28 @@ def DrawInterface(boat_data, AIS_data,waypoints):
         # WINDY LINK
         # -----------------------------------------------------
 
-        windy_url = (
-            f"https://www.windy.com/{latitude}/{longitude}"
-            f"?{latitude},{longitude},11"
-        )
+        nav_col1, nav_col2 = st.columns(2, gap="small")
 
-        with st.container(key="windy_panel"):
+        with nav_col1:
 
-            st.link_button(
-                "Forecast",
-                windy_url,
-                use_container_width=True
-            )
+            with st.container(key="forecast_wind_panel"):
+
+                st.link_button(
+                    "Wind forecast",
+                    f"https://www.windy.com/{latitude}/{longitude}?{latitude},{longitude},11",
+                    use_container_width=True
+                )
+
+        with nav_col2:
+
+            with st.container(key="forecast_current_panel"):
+
+                st.link_button(
+                    "Current forecast",
+                    f"https://www.windy.com/-Currents-currents?currents,{latitude},{longitude},11",
+                    use_container_width=True
+                )
+
 
         # -----------------------------------------------------
         # INFORMATION
@@ -1437,35 +1476,36 @@ if "waypoints" not in st.session_state:
     waypoints=st.session_state.waypoints
 if "BoatData" not in st.session_state:
     st.session_state.BoatData = MakeBoat("0", waypoints)
+    print("DEBUG: boat 0 made", flush=True)
 if "boat_key" in st.session_state:
+    print("DEBUG: key present", flush=True)
     if ValidKey(st.session_state.boat_key):
         st.session_state.BoatData=GetMyBoat(st.session_state.boat_key)
-    st.session_state.BoatData = GetUserInput(st.session_state.BoatData)
-AisData={}
-print("DEBUG: Init done", flush=True)
-if "firstLoop" not in st.session_state:
-    st.session_state.firstLoop = True
+        print("DEBUG: Boat loaded", flush=True)
+    #st.session_state.BoatData = GetUserInput(st.session_state.BoatData)
+    if "oldKey" not in st.session_state:
+        st.session_state.oldKey = st.session_state.boat_key
 if "oldKey" not in st.session_state:
     st.session_state.oldKey = "0"
+print("DEBUG: Init done", flush=True)
 
 @st.fragment(run_every="60s")
 def MainLoop():
     print("DEBUG: MainLoop start", flush=True)
     waypoints=st.session_state.waypoints
     BoatData = st.session_state.BoatData
-    if not st.session_state.firstLoop:
+    if "boat_key" in st.session_state:
         BoatData = GetUserInput(BoatData)
-        print('DEBUG: GetUserInput(BoatData) done', flush=True)
+        print(f'DEBUG: BoatData["heading_target"] {BoatData["heading_target"]}', flush=True)
     key=BoatData["boat_key"]
     if ValidKey(key):
-        print(f'DEBUG: BoatData["boat_key"] {key} validated', flush=True)
         if key!=st.session_state.oldKey:
             print('DEBUG: key!=st.session_state.oldKey', flush=True)
             BoatData=GetMyBoat(key)
             st.session_state.boat_name=BoatData["boat_name"]
             st.session_state.skipper_name=BoatData["skipper_name"]
             st.session_state.heading_target=float(BoatData["heading_target"])
-            st.session_state.tack=BoatData["tack"]            
+            st.session_state.tack=BoatData["tack"]         
             st.session_state.information=BoatData["information"]   
             st.session_state.oldKey=key
             print(f'DEBUG: BoatData loaded {key}', flush=True)
@@ -1475,7 +1515,17 @@ def MainLoop():
     else:
         BoatData["information"]="Boat key not valid"
         print(f'DEBUG: BoatData["boat_key"] {key} NOT valid', flush=True)
-    AisData= GetAisData(BoatData["latitude"],BoatData["longitude"])
+    if "AisData" in st.session_state:
+        AisData= st.session_state.get("AisData", {})
+        if datetime.now(timezone.utc) - datetime.fromisoformat(AisData.get("request_time")) > timedelta(minutes=5):
+            AisData= GetAisData(BoatData["latitude"],BoatData["longitude"])
+            print(f'DEBUG: AisData from time {AisData}', flush=True)
+        if CalcDistance(BoatData["latitude"],BoatData["longitude"],AisData.get("request_latitude",0),AisData.get("request_longitude",0))>1:
+            AisData= GetAisData(BoatData["latitude"],BoatData["longitude"])
+            print(f'DEBUG: AisData from distance {AisData}', flush=True)
+    else:
+        AisData=GetAisData(BoatData["latitude"],BoatData["longitude"])
+    st.session_state.AisData=AisData
     if datetime.now(timezone.utc) - datetime.fromisoformat(BoatData.get("meteo_update_time")) < timedelta(minutes=10):
         print("", flush=True)
     else:
@@ -1489,7 +1539,12 @@ def MainLoop():
         print("Meteo updated", flush=True)  
     while datetime.now(timezone.utc) - datetime.fromisoformat(BoatData.get("last_update_time")) >= timedelta(seconds=10):
         newTime= (datetime.fromisoformat(BoatData["last_update_time"])+timedelta(seconds=10))
-        BoatData, AisData=SimulateMovement(newTime.isoformat(), BoatData, AisData)
+        if datetime.now(timezone.utc) - datetime.fromisoformat(BoatData.get("last_update_time")) <= timedelta(minutes=15):
+            BoatData, AisData=SimulateMovement(newTime.isoformat(), BoatData, AisData)
+        else:
+            BoatData["tack"]="stopped"
+            st.session_state.tack=BoatData["tack"]
+            BoatData["last_update_time"]=datetime.now(timezone.utc).isoformat()
         collision=CheckCollision(BoatData, AisData)
         if len(collision)>0:
             print(f"DEBUG: Collision detected with boat {collision}", flush=True)
@@ -1534,9 +1589,7 @@ def MainLoop():
     if ValidKey(key):
         SaveBoat(BoatData)
         print(f"DEBUG: BoatData {key} saved", flush=True)
-
     DrawInterface(BoatData, AisData, waypoints)
-    st.session_state.firstLoop = False
     st.session_state.BoatData=BoatData
     return
     

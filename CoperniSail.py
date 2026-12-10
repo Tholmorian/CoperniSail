@@ -1527,7 +1527,7 @@ def MainLoop():
     else:
         AisData=GetAisData(BoatData["latitude"],BoatData["longitude"])
         print(f'DEBUG: AisData {AisData}', flush=True)
-    st.session.state.AisData=AisData
+    st.session_state.AisData=AisData
     if datetime.now(timezone.utc) - datetime.fromisoformat(BoatData.get("meteo_update_time")) < timedelta(minutes=10):
         print("", flush=True)
     else:

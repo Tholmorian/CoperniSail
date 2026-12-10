@@ -821,30 +821,30 @@ def SimulateMovement(time, boat_data, AIS_data):
     return boat_data, AIS_data
 
 def CalcDistance(lat1,lon1,lat2,lon2): #returns distance in NM from position in degree
-            EARTH_RADIUS_NM = 3440.065
-            # Convert coordinates to radians
-            lat1 = math.radians(lat1)
-            lon1 = math.radians(lon1)
-            lat2 = math.radians(lat2)
-            lon2 = math.radians(lon2)
+    EARTH_RADIUS_NM = 3440.065
+    # Convert coordinates to radians
+    lat1 = math.radians(lat1)
+    lon1 = math.radians(lon1)
+    lat2 = math.radians(lat2)
+    lon2 = math.radians(lon2)
 
-            # Haversine distance
-            dlat = lat2 - lat1
-            dlon = lon2 - lon1
+    # Haversine distance
+    dlat = lat2 - lat1
+    dlon = lon2 - lon1
 
-            a = (
-                math.sin(dlat / 2)**2
-                + math.cos(lat1) * math.cos(lat2)
-                * math.sin(dlon / 2)**2
-            )
+    a = (
+        math.sin(dlat / 2)**2
+        + math.cos(lat1) * math.cos(lat2)
+        * math.sin(dlon / 2)**2
+    )
 
-            c = 2 * math.atan2(
-                math.sqrt(a),
-                math.sqrt(1 - a)
-            )
+    c = 2 * math.atan2(
+        math.sqrt(a),
+        math.sqrt(1 - a)
+    )
 
-            distance = EARTH_RADIUS_NM * c
-        return distance
+    distance = EARTH_RADIUS_NM * c
+    return distance
 
 def CheckWaypoint(latitude, longitude, waypoints):
     """

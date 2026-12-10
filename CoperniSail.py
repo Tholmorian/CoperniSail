@@ -1471,6 +1471,79 @@ def GetUserInput(boat_data):
     boat_data["tack"]=st.session_state.get("tack", "stopped")
     return boat_data
 
+def UpdateBoat(BoatData,waypoints):
+        if "AisData" in st.session_state:
+        AisData= st.session_state.get("AisData", {})
+        if datetime.now(timezone.utc) - datetime.fromisoformat(AisData.get("request_time")) > timedelta(minutes=5):
+            AisData= GetAisData(BoatData["latitude"],BoatData["longitude"])
+            print(f'DEBUG: AisData from time {AisData}', flush=True)
+        if CalcDistance(BoatData["latitude"],BoatData["longitude"],AisData.get("request_latitude",0),AisData.get("request_longitude",0))>1:
+            AisData= GetAisData(BoatData["latitude"],BoatData["longitude"])
+            print(f'DEBUG: AisData from distance {AisData}', flush=True)
+    else:
+        AisData=GetAisData(BoatData["latitude"],BoatData["longitude"])
+    st.session_state.AisData=AisData
+    if datetime.now(timezone.utc) - datetime.fromisoformat(BoatData.get("meteo_update_time")) < timedelta(minutes=10):
+        print("", flush=True)
+    else:
+        wind_speed,wind_direction=GetWind(BoatData["latitude"],BoatData["longitude"])
+        BoatData["wind_speed"]=wind_speed
+        BoatData["wind_direction"]=wind_direction
+        current_speed,current_direction=GetCurrent(BoatData["latitude"],BoatData["longitude"])
+        BoatData["current_speed"]=current_speed
+        BoatData["current_direction"]=current_direction
+        BoatData["meteo_update_time"]=datetime.now(timezone.utc).isoformat()
+        print("Meteo updated", flush=True)  
+    while datetime.now(timezone.utc) - datetime.fromisoformat(BoatData.get("last_update_time")) >= timedelta(seconds=10):
+        newTime= (datetime.fromisoformat(BoatData["last_update_time"])+timedelta(seconds=10))
+        if datetime.now(timezone.utc) - datetime.fromisoformat(BoatData.get("last_update_time")) <= timedelta(minutes=15):
+            BoatData, AisData=SimulateMovement(newTime.isoformat(), BoatData, AisData)
+        else:
+            BoatData["tack"]="stopped"
+            BoatData["last_update_time"]=datetime.now(timezone.utc).isoformat()
+        collision=CheckCollision(BoatData, AisData)
+        if len(collision)>0:
+            print(f"DEBUG: Collision detected with boat {collision}", flush=True)
+            BoatData["information"]=f"Collistion with {collision["name"]}"
+            BoatData["latitude"]=waypoints["latitude"][0]
+            BoatData["longitude"]=waypoints["longitude"][0]
+            BoatData["tack"]="stopped"
+            BoatData["last_waypoint"]=0
+        if CheckAground(BoatData["latitude"],BoatData["longitude"]):
+            print("DEBUG: Aground detected", flush=True)  
+            BoatData["information"]="The boat ran aground"
+            BoatData["latitude"]=waypoints["latitude"][0]
+            BoatData["longitude"]=waypoints["longitude"][0]
+            BoatData["tack"]="stopped"
+            BoatData["last_waypoint"]=0        
+        waypoint=CheckWaypoint(BoatData["latitude"],BoatData["longitude"],waypoints)
+        if (waypoint==0) and (int(BoatData["last_waypoint"])==0):
+            BoatData["last_waypoint"]=1
+            BoatData["start_time"]=datetime.now(timezone.utc).isoformat()
+            BoatData["information"]=f"Race to waypoint 2 !"
+        if (waypoint>1) and (waypoint>int(BoatData["last_waypoint"])):
+            BoatData["last_waypoint"]=waypoint
+            print(f"Waypoint {waypoint} reached", flush=True) 
+            BoatData["information"]=f"Race to waypoint {waypoint+1} !"
+        if waypoint==int(waypoints["number"][-1]):
+            # Calculate elapsed travel time
+            start_time = datetime.fromisoformat(BoatData["start_time"])
+            travel_time = (newTime - start_time).total_seconds()
+            # Update best time if this is a new record
+            if (BoatData.get("best_time_to_arrival") == 0) or (travel_time < BoatData.get("best_time_to_arrival")):
+                BoatData["best_time_to_arrival"] = travel_time
+            hours = int(travel_time // 3600)
+            minutes = int((travel_time % 3600) // 60)
+            BoatData["information"]=f"You finished in: {hours}h {minutes}min"
+            BoatData["latitude"]=waypoints["latitude"][0]
+            BoatData["longitude"]=waypoints["longitude"][0]
+            BoatData["tack"]="stopped"
+            BoatData["last_waypoint"]=0   
+    if ValidKey(BoatData["boat_key"]):
+        SaveBoat(BoatData)
+        print(f"DEBUG: BoatData {key} saved", flush=True)
+    return BoatData, AisData
+
 if "waypoints" not in st.session_state:
     st.session_state.waypoints =GetWaypoint()
     waypoints=st.session_state.waypoints
@@ -1515,82 +1588,12 @@ def MainLoop():
     else:
         BoatData["information"]="Boat key not valid"
         print(f'DEBUG: BoatData["boat_key"] {key} NOT valid', flush=True)
-    if "AisData" in st.session_state:
-        AisData= st.session_state.get("AisData", {})
-        if datetime.now(timezone.utc) - datetime.fromisoformat(AisData.get("request_time")) > timedelta(minutes=5):
-            AisData= GetAisData(BoatData["latitude"],BoatData["longitude"])
-            print(f'DEBUG: AisData from time {AisData}', flush=True)
-        if CalcDistance(BoatData["latitude"],BoatData["longitude"],AisData.get("request_latitude",0),AisData.get("request_longitude",0))>1:
-            AisData= GetAisData(BoatData["latitude"],BoatData["longitude"])
-            print(f'DEBUG: AisData from distance {AisData}', flush=True)
-    else:
-        AisData=GetAisData(BoatData["latitude"],BoatData["longitude"])
-    st.session_state.AisData=AisData
-    if datetime.now(timezone.utc) - datetime.fromisoformat(BoatData.get("meteo_update_time")) < timedelta(minutes=10):
-        print("", flush=True)
-    else:
-        wind_speed,wind_direction=GetWind(BoatData["latitude"],BoatData["longitude"])
-        BoatData["wind_speed"]=wind_speed
-        BoatData["wind_direction"]=wind_direction
-        current_speed,current_direction=GetCurrent(BoatData["latitude"],BoatData["longitude"])
-        BoatData["current_speed"]=current_speed
-        BoatData["current_direction"]=current_direction
-        BoatData["meteo_update_time"]=datetime.now(timezone.utc).isoformat()
-        print("Meteo updated", flush=True)  
-    while datetime.now(timezone.utc) - datetime.fromisoformat(BoatData.get("last_update_time")) >= timedelta(seconds=10):
-        newTime= (datetime.fromisoformat(BoatData["last_update_time"])+timedelta(seconds=10))
-        if datetime.now(timezone.utc) - datetime.fromisoformat(BoatData.get("last_update_time")) <= timedelta(minutes=15):
-            BoatData, AisData=SimulateMovement(newTime.isoformat(), BoatData, AisData)
-        else:
-            BoatData["tack"]="stopped"
-            st.session_state.tack=BoatData["tack"]
-            BoatData["last_update_time"]=datetime.now(timezone.utc).isoformat()
-        collision=CheckCollision(BoatData, AisData)
-        if len(collision)>0:
-            print(f"DEBUG: Collision detected with boat {collision}", flush=True)
-            BoatData["information"]=f"Collistion with {collision["name"]}"
-            BoatData["latitude"]=waypoints["latitude"][0]
-            BoatData["longitude"]=waypoints["longitude"][0]
-            BoatData["tack"]="stopped"
-            st.session_state.tack=BoatData["tack"] 
-            BoatData["last_waypoint"]=0
-        if CheckAground(BoatData["latitude"],BoatData["longitude"]):
-            print("DEBUG: Aground detected", flush=True)  
-            BoatData["information"]="The boat ran aground"
-            BoatData["latitude"]=waypoints["latitude"][0]
-            BoatData["longitude"]=waypoints["longitude"][0]
-            BoatData["tack"]="stopped"
-            st.session_state.tack=BoatData["tack"] 
-            BoatData["last_waypoint"]=0        
-        waypoint=CheckWaypoint(BoatData["latitude"],BoatData["longitude"],waypoints)
-        if (waypoint==0) and (int(BoatData["last_waypoint"])==0):
-            BoatData["last_waypoint"]=1
-            BoatData["start_time"]=datetime.now(timezone.utc).isoformat()
-            BoatData["information"]=f"Race to waypoint 2 !"
-        if (waypoint>1) and (waypoint>int(BoatData["last_waypoint"])):
-            BoatData["last_waypoint"]=waypoint
-            print(f"Waypoint {waypoint} reached", flush=True) 
-            BoatData["information"]=f"Race to waypoint {waypoint+1} !"
-        if waypoint==int(waypoints["number"][-1]):
-            # Calculate elapsed travel time
-            start_time = datetime.fromisoformat(BoatData["start_time"])
-            travel_time = (newTime - start_time).total_seconds()
-            # Update best time if this is a new record
-            if (BoatData.get("best_time_to_arrival") == 0) or (travel_time < BoatData.get("best_time_to_arrival")):
-                BoatData["best_time_to_arrival"] = travel_time
-            hours = int(travel_time // 3600)
-            minutes = int((travel_time % 3600) // 60)
-            BoatData["information"]=f"You finished in: {hours}h {minutes}min"
-            BoatData["latitude"]=waypoints["latitude"][0]
-            BoatData["longitude"]=waypoints["longitude"][0]
-            BoatData["tack"]="stopped"
-            st.session_state.tack=BoatData["tack"] 
-            BoatData["last_waypoint"]=0   
-    if ValidKey(key):
-        SaveBoat(BoatData)
-        print(f"DEBUG: BoatData {key} saved", flush=True)
+    BoatData, AisData=UpdateBoat(BoatData,waypoints)
     DrawInterface(BoatData, AisData, waypoints)
     st.session_state.BoatData=BoatData
+    st.session_state.tack=BoatData["tack"]
+    st.session_state.heading=BoatData["heading"]
+    st.session_state.speed=BoatData["speed"]
     return
     
 MainLoop()

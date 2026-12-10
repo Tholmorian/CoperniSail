@@ -1539,7 +1539,7 @@ def MainLoop():
         print("Meteo updated", flush=True)  
     while datetime.now(timezone.utc) - datetime.fromisoformat(BoatData.get("last_update_time")) >= timedelta(seconds=10):
         newTime= (datetime.fromisoformat(BoatData["last_update_time"])+timedelta(seconds=10))
-        if datetime.now(timezone.utc) - datetime.fromisoformat(BoatData.get("last_update_time")) <= timedelta(minutes=10):
+        if datetime.now(timezone.utc) - datetime.fromisoformat(BoatData.get("last_update_time")) <= timedelta(minutes=15):
             BoatData, AisData=SimulateMovement(newTime.isoformat(), BoatData, AisData)
         else:
             BoatData["tack"]="stopped"

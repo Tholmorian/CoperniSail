@@ -1515,7 +1515,7 @@ def MainLoop():
     else:
         BoatData["information"]="Boat key not valid"
         print(f'DEBUG: BoatData["boat_key"] {key} NOT valid', flush=True)
-    if "AisData" in st.session.state:
+    if "AisData" in st.session_state:
         AisData= st.session_state.get("AisData", {})
         if datetime.now(timezone.utc) - datetime.fromisoformat(AisData.get("request_time")) > timedelta(minutes=5):
             AisData= GetAisData(BoatData["latitude"],BoatData["longitude"])

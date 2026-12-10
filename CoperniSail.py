@@ -1589,11 +1589,12 @@ def MainLoop():
         BoatData["information"]="Boat key not valid"
         print(f'DEBUG: BoatData["boat_key"] {key} NOT valid', flush=True)
     BoatData, AisData=UpdateBoat(BoatData,waypoints)
-    DrawInterface(BoatData, AisData, waypoints)
     st.session_state.BoatData=BoatData
     st.session_state.tack=BoatData["tack"]
     st.session_state.heading=BoatData["heading"]
     st.session_state.speed=BoatData["speed"]
+    DrawInterface(BoatData, AisData, waypoints)
+
     return
     
 MainLoop()

@@ -1541,7 +1541,7 @@ def UpdateBoat(BoatData,waypoints):
             BoatData["last_waypoint"]=0   
     if ValidKey(BoatData["boat_key"]):
         SaveBoat(BoatData)
-        print(f"DEBUG: BoatData {key} saved", flush=True)
+        print(f"DEBUG: BoatData {BoatData["boat_key"]} saved", flush=True)
     return BoatData, AisData
 
 if "waypoints" not in st.session_state:

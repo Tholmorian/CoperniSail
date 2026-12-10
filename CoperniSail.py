@@ -820,6 +820,32 @@ def SimulateMovement(time, boat_data, AIS_data):
 
     return boat_data, AIS_data
 
+def CalcDistance(lat1,lon1,lat2,lon2): #returns distance in NM from position in degree
+            EARTH_RADIUS_NM = 3440.065
+            # Convert coordinates to radians
+            lat1 = math.radians(lat1)
+            lon1 = math.radians(lon1)
+            lat2 = math.radians(lat2)
+            lon2 = math.radians(lon2)
+
+            # Haversine distance
+            dlat = lat2 - lat1
+            dlon = lon2 - lon1
+
+            a = (
+                math.sin(dlat / 2)**2
+                + math.cos(lat1) * math.cos(lat2)
+                * math.sin(dlon / 2)**2
+            )
+
+            c = 2 * math.atan2(
+                math.sqrt(a),
+                math.sqrt(1 - a)
+            )
+
+            distance = EARTH_RADIUS_NM * c
+        return distance
+
 def CheckWaypoint(latitude, longitude, waypoints):
     """
     Check if the boat is inside a waypoint passage zone.
@@ -845,7 +871,6 @@ def CheckWaypoint(latitude, longitude, waypoints):
         0 if no waypoint is reached.
     """
 
-    EARTH_RADIUS_NM = 3440.065
 
     for i in range(len(waypoints["number"])):
 
@@ -853,28 +878,7 @@ def CheckWaypoint(latitude, longitude, waypoints):
         wp_lon = waypoints["longitude"][i]
         radius = waypoints["radius"][i]
 
-        # Convert coordinates to radians
-        lat1 = math.radians(latitude)
-        lon1 = math.radians(longitude)
-        lat2 = math.radians(wp_lat)
-        lon2 = math.radians(wp_lon)
-
-        # Haversine distance
-        dlat = lat2 - lat1
-        dlon = lon2 - lon1
-
-        a = (
-            math.sin(dlat / 2)**2
-            + math.cos(lat1) * math.cos(lat2)
-            * math.sin(dlon / 2)**2
-        )
-
-        c = 2 * math.atan2(
-            math.sqrt(a),
-            math.sqrt(1 - a)
-        )
-
-        distance = EARTH_RADIUS_NM * c
+        distance=CalcDistance(latitude,longitude,wp_lat,wp_lon)
 
         # Check if boat is inside waypoint radius
         if distance <= radius:
@@ -1481,8 +1485,6 @@ if "boat_key" in st.session_state:
     #st.session_state.BoatData = GetUserInput(st.session_state.BoatData)
     if "oldKey" not in st.session_state:
         st.session_state.oldKey = st.session_state.boat_key
-if "AisData" not in st.session_state:
-    st.session_state.AisData={}
 if "oldKey" not in st.session_state:
     st.session_state.oldKey = "0"
 print("DEBUG: Init done", flush=True)
@@ -1513,9 +1515,18 @@ def MainLoop():
     else:
         BoatData["information"]="Boat key not valid"
         print(f'DEBUG: BoatData["boat_key"] {key} NOT valid', flush=True)
-    #if st.session_state.AisData().
-    AisData= GetAisData(BoatData["latitude"],BoatData["longitude"])
-    print(f'DEBUG: AisData {AisData}', flush=True)
+    if "AisData" in st.session.state:
+        AisData= st.session_state.get("AisData", {})
+        if datetime.now(timezone.utc) - datetime.fromisoformat(AisData.get("request_time")) > timedelta(minutes=10):
+            AisData= GetAisData(BoatData["latitude"],BoatData["longitude"])
+            print(f'DEBUG: AisData from time {AisData}', flush=True)
+        if CalcDistance(BoatData["latitude"],BoatData["longitude"],AisData.get("request_latitude",0),AisData.get("request_longitude",0))>1:
+            AisData= GetAisData(BoatData["latitude"],BoatData["longitude"])
+            print(f'DEBUG: AisData from distance {AisData}', flush=True)
+    else:
+        AisData=GetAisData(BoatData["latitude"],BoatData["longitude"])
+        print(f'DEBUG: AisData {AisData}', flush=True)
+    st.session.state.AisData=AisData
     if datetime.now(timezone.utc) - datetime.fromisoformat(BoatData.get("meteo_update_time")) < timedelta(minutes=10):
         print("", flush=True)
     else:

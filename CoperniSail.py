@@ -1517,7 +1517,6 @@ def MainLoop():
         print(f'DEBUG: BoatData["boat_key"] {key} NOT valid', flush=True)
     if "AisData" in st.session_state:
         AisData= st.session_state.get("AisData", {})
-        print(f'DEBUG: AisData.get("request_time") {AisData.get("request_time")}')
         if datetime.now(timezone.utc) - datetime.fromisoformat(AisData.get("request_time")) > timedelta(minutes=5):
             AisData= GetAisData(BoatData["latitude"],BoatData["longitude"])
             print(f'DEBUG: AisData from time {AisData}', flush=True)
@@ -1526,7 +1525,6 @@ def MainLoop():
             print(f'DEBUG: AisData from distance {AisData}', flush=True)
     else:
         AisData=GetAisData(BoatData["latitude"],BoatData["longitude"])
-        print(f'DEBUG: AisData {AisData}', flush=True)
     st.session_state.AisData=AisData
     if datetime.now(timezone.utc) - datetime.fromisoformat(BoatData.get("meteo_update_time")) < timedelta(minutes=10):
         print("", flush=True)

@@ -1472,7 +1472,7 @@ def GetUserInput(boat_data):
     return boat_data
 
 def UpdateBoat(BoatData,waypoints):
-        if "AisData" in st.session_state:
+    if "AisData" in st.session_state:
         AisData= st.session_state.get("AisData", {})
         if datetime.now(timezone.utc) - datetime.fromisoformat(AisData.get("request_time")) > timedelta(minutes=5):
             AisData= GetAisData(BoatData["latitude"],BoatData["longitude"])

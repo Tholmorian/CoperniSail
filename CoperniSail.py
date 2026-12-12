@@ -1551,9 +1551,9 @@ print("DEBUG: App started", flush=True)
 def MainLoop():
     print("DEBUG: MainLoop start", flush=True)
     if "waypoints" not in st.session_state:
-        st.session_state.waypoints =GetWaypoint()
-        waypoints=st.session_state.waypoints
+        st.session_state.waypoints=GetWaypoint()
         print("DEBUG: waypoints loaded", flush=True)
+    waypoints=st.session_state.waypoints
     if "BoatData" not in st.session_state:
         st.session_state.BoatData = MakeBoat("0", waypoints)
         print("DEBUG: boat 0 made", flush=True)

@@ -1550,6 +1550,9 @@ print("DEBUG: App started", flush=True)
 @st.fragment(run_every="60s")
 def MainLoop():
     print("DEBUG: MainLoop start", flush=True)
+    print(f'DEBUG: BoatData["boat_key"] {BoatData["boat_key"]}', flush=True)
+    print(f'DEBUG: st.session_state.BoatData["boat_key"] {st.session_state.BoatData["boat_key"]}', flush=True)
+    print(f'DEBUG: st.session_state.boat_key {st.session_state.boat_key}', flush=True)    
     if "waypoints" not in st.session_state:
         st.session_state.waypoints=GetWaypoint()
         print("DEBUG: waypoints loaded", flush=True)
@@ -1560,9 +1563,7 @@ def MainLoop():
     BoatData = st.session_state.BoatData
     if "boat_key" in st.session_state:
         BoatData = GetUserInput(BoatData)
-    print(f'DEBUG: BoatData["boat_key"] {BoatData["boat_key"]}', flush=True)
-    print(f'DEBUG: st.session_state.BoatData["boat_key"] {st.session_state.BoatData["boat_key"]}', flush=True)
-    print(f'DEBUG: st.session_state.boat_key {st.session_state.boat_key}', flush=True)
+
     if ValidKey(BoatData["boat_key"]):
         if BoatData["boat_key"]!=st.session_state.BoatData["boat_key"]:
             print('DEBUG: key changed', flush=True)

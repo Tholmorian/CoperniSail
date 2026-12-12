@@ -1557,13 +1557,12 @@ def MainLoop():
     if "BoatData" not in st.session_state:
         st.session_state.BoatData = MakeBoat("0", waypoints)
         print("DEBUG: boat 0 made", flush=True)
-    BoatData = st.session_state.BoatData
-    print(f'DEBUG: BoatData["boat_key"] {BoatData["boat_key"]}', flush=True)
-    print(f'DEBUG: st.session_state.BoatData["boat_key"] {st.session_state.BoatData["boat_key"]}', flush=True)
-    print(f'DEBUG: st.session_state.boat_key {st.session_state.boat_key}', flush=True)    
+    BoatData = st.session_state.BoatData.copy()  
     if "boat_key" in st.session_state:
         BoatData = GetUserInput(BoatData)
-
+    print(f'DEBUG: BoatData["boat_key"] {BoatData["boat_key"]}', flush=True)
+    print(f'DEBUG: state.BoatData["boat_key"] {st.session_state.BoatData["boat_key"]}', flush=True)
+    print(f'DEBUG: state.boat_key {st.session_state.boat_key}', flush=True)  
     if ValidKey(BoatData["boat_key"]):
         if BoatData["boat_key"]!=st.session_state.BoatData["boat_key"]:
             print('DEBUG: key changed', flush=True)
@@ -1586,7 +1585,7 @@ def MainLoop():
         BoatData["information"]="Boat key not valid"
         print(f'DEBUG: BoatData["boat_key"] {BoatData["boat_key"]} NOT valid', flush=True)
     BoatData, AisData=UpdateBoat(BoatData,waypoints)
-    st.session_state.BoatData=BoatData
+    st.session_state.BoatData=BoatData.copy()
     st.session_state.tack=BoatData["tack"]
     st.session_state.heading=BoatData["heading"]
     st.session_state.speed=BoatData["speed"]

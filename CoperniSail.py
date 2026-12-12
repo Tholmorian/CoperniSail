@@ -1559,10 +1559,7 @@ def MainLoop():
         print("DEBUG: boat 0 made", flush=True)
     BoatData = st.session_state.BoatData.copy()  
     if "boat_key" in st.session_state:
-        BoatData = GetUserInput(BoatData)
-    print(f'DEBUG: BoatData["boat_key"] {BoatData["boat_key"]}', flush=True)
-    print(f'DEBUG: state.BoatData["boat_key"] {st.session_state.BoatData["boat_key"]}', flush=True)
-    print(f'DEBUG: state.boat_key {st.session_state.boat_key}', flush=True)  
+        BoatData = GetUserInput(BoatData) 
     if ValidKey(BoatData["boat_key"]):
         if BoatData["boat_key"]!=st.session_state.BoatData["boat_key"]:
             print('DEBUG: key changed', flush=True)

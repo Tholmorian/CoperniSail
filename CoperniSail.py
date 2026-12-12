@@ -1544,49 +1544,39 @@ def UpdateBoat(BoatData,waypoints):
         print(f"DEBUG: BoatData {BoatData["boat_key"]} saved", flush=True)
     return BoatData, AisData
 
-if "waypoints" not in st.session_state:
-    st.session_state.waypoints =GetWaypoint()
-    waypoints=st.session_state.waypoints
-if "BoatData" not in st.session_state:
-    st.session_state.BoatData = MakeBoat("0", waypoints)
-    print("DEBUG: boat 0 made", flush=True)
-if "boat_key" in st.session_state:
-    print("DEBUG: key present", flush=True)
-    if ValidKey(st.session_state.boat_key):
-        st.session_state.BoatData=GetMyBoat(st.session_state.boat_key)
-        print("DEBUG: Boat loaded", flush=True)
-    #st.session_state.BoatData = GetUserInput(st.session_state.BoatData)
-    if "oldKey" not in st.session_state:
-        st.session_state.oldKey = st.session_state.boat_key
-if "oldKey" not in st.session_state:
-    st.session_state.oldKey = "0"
-print("DEBUG: Init done", flush=True)
+
+print("DEBUG: App started", flush=True)
 
 @st.fragment(run_every="60s")
 def MainLoop():
     print("DEBUG: MainLoop start", flush=True)
-    waypoints=st.session_state.waypoints
+    if "waypoints" not in st.session_state:
+        st.session_state.waypoints =GetWaypoint()
+        waypoints=st.session_state.waypoints
+        print("DEBUG: waypoints loaded", flush=True)
+    if "BoatData" not in st.session_state:
+        st.session_state.BoatData = MakeBoat("0", waypoints)
+        print("DEBUG: boat 0 made", flush=True)
     BoatData = st.session_state.BoatData
     if "boat_key" in st.session_state:
         BoatData = GetUserInput(BoatData)
-    key=BoatData["boat_key"]
-    if ValidKey(key):
-        if key!=st.session_state.oldKey:
-            print('DEBUG: key!=st.session_state.oldKey', flush=True)
-            BoatData=GetMyBoat(key)
+    if ValidKey(BoatData["boat_key"]):
+        if BoatData["boat_key"]!=st.session_state.BoatData["boat_key"]:
+            print('DEBUG: key changed', flush=True)
+            BoatData=GetMyBoat(BoatData["boat_key"])
             st.session_state.boat_name=BoatData["boat_name"]
             st.session_state.skipper_name=BoatData["skipper_name"]
             st.session_state.heading_target=float(BoatData["heading_target"])
             st.session_state.tack=BoatData["tack"]         
             st.session_state.information=BoatData["information"]   
-            st.session_state.oldKey=key
-            print(f'DEBUG: BoatData loaded {key}', flush=True)
+            st.session_state.oldKey=BoatData["boat_key"]
+            print(f'DEBUG: BoatData loaded {BoatData["boat_key"]}', flush=True)
         if BoatData is None:
-            BoatData = MakeBoat(key,waypoints)
-            print(f"DEBUG: New boat {key} created", flush=True)
+            BoatData = MakeBoat(BoatData["boat_key"],waypoints)
+            print(f"DEBUG: New boat {BoatData["boat_key"]} created", flush=True)
     else:
         BoatData["information"]="Boat key not valid"
-        print(f'DEBUG: BoatData["boat_key"] {key} NOT valid', flush=True)
+        print(f'DEBUG: BoatData["boat_key"] {BoatData["boat_key"]} NOT valid', flush=True)
     BoatData, AisData=UpdateBoat(BoatData,waypoints)
     st.session_state.BoatData=BoatData
     st.session_state.tack=BoatData["tack"]

@@ -1569,7 +1569,6 @@ def MainLoop():
             st.session_state.heading_target=float(BoatData["heading_target"])
             st.session_state.tack=BoatData["tack"]         
             st.session_state.information=BoatData["information"]   
-            st.session_state.oldKey=BoatData["boat_key"]
             print(f'DEBUG: BoatData loaded {BoatData["boat_key"]}', flush=True)
         if BoatData is None:
             BoatData = MakeBoat(BoatData["boat_key"],waypoints)
@@ -1583,7 +1582,9 @@ def MainLoop():
     st.session_state.heading=BoatData["heading"]
     st.session_state.speed=BoatData["speed"]
     DrawInterface(BoatData, AisData, waypoints)
-
+    BoatData=GetLastBoat()
+    if datetime.now(timezone.utc) - datetime.fromisoformat(BoatData.get("last_update_time")) >= timedelta(minutes=5):
+        BoatData, AisData=UpdateBoat(BoatData,waypoints)
     return
     
 MainLoop()

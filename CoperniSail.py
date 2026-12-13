@@ -1627,7 +1627,7 @@ def GetHallOfFame():
             f"{rank}. Boat: {boat_name} — Skipper: {skipper_name} | "
             f"Best Time to Arrival: {format_duration_hms(best_time)}"
         )
-    out=" ".join(lines)
+    out="\n".join(lines)
     return out
 
 print("DEBUG: App started", flush=True)

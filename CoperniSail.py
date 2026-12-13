@@ -111,7 +111,8 @@ def MakeBoat(key: str, waypoints: dict) -> dict:
         "current_speed": 0,
         "current_direction": 0,
         "information": "Welcome on board",
-        "last_waypoint": 0
+        "last_waypoint": 0,
+        "last_connection": "0"
     }
 
     return boat_data
@@ -1566,7 +1567,8 @@ def MainLoop():
     if ValidKey(BoatData["boat_key"]):
         if BoatData["boat_key"]!=st.session_state.BoatData["boat_key"]:
             print('DEBUG: key changed', flush=True)
-            BoatData=GetMyBoat(BoatData["boat_key"])
+            BoatData=GetMyBoat(BoatData["boat_key"])            
+            boat_data("last_connection")=datetime.now(timezone.utc).isoformat()
             st.session_state.boat_name=BoatData["boat_name"]
             st.session_state.skipper_name=BoatData["skipper_name"]
             st.session_state.heading_target=float(BoatData["heading_target"])

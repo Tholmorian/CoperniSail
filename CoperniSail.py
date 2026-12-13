@@ -901,7 +901,10 @@ def DrawInterface(boat_data, AIS_data,waypoints):
     heading = float(boat_data.get("heading", 0))
     speed = float(boat_data.get("speed", 0))
     speed_knots = speed * 1.943844
-
+    true_heading = float(boat_data.get("true_heading", 0))
+    true_speed = float(boat_data.get("true_speed", 0))
+    true_speed_knots = true_speed * 1.943844
+    
     boat_name = boat_data.get("boat_name", "My boat")
     boat_length = float(boat_data.get("length", 6))
 

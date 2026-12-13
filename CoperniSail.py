@@ -1618,7 +1618,7 @@ def GetHallOfFame():
     
     # Extra safeguard in case a value is 0 or None
     if best_time is None or best_time == 0:
-      continue
+        continue
     
     boat_name = data.get("boat_name") or doc.id
     skipper_name = data.get("skipper_name") or "Unknown Skipper"

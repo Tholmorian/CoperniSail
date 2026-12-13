@@ -697,9 +697,7 @@ def SimulateMovement(time, boat_data, AIS_data):
 
         if tack == "stopped":
             sailing_speed = 0.0
-            ground_east=0.0
-            ground_north=0.0        # Sailing speed relative to the water.
-            boat_data["speed"] = 0 
+            boat_data["speed"] = 0
         else:
 
             wind_speed = max(0.0, float(boat_data.get("wind_speed", 0)))
@@ -728,8 +726,12 @@ def SimulateMovement(time, boat_data, AIS_data):
         )
 
         # Ground velocity = sailing velocity + current velocity.
-        ground_east = boat_east + current_east
-        ground_north = boat_north + current_north
+        if tack == "stopped":
+            ground_east=0
+            ground_north=0
+        else:
+            ground_east = boat_east + current_east
+            ground_north = boat_north + current_north
 
 
 
@@ -1581,45 +1583,52 @@ from firebase_admin import firestore
 
 
 def GetHallOfFame():
-  """Returns a formatted Hall of Fame text listing the top 20 boats from
-
-  Firestore ranked by `best_time_to_arrival` (ascending), ignoring values equal
-  to 0. Reports rank, boat_name, skipper_name, and best_time_to_arrival.
-  """
-  db = GetFirestoreClient()
-
-  # Query boats with best_time_to_arrival > 0, ordered fastest first, up to 20
-  query = (
+    """Returns a formatted Hall of Fame text listing the top 20 boats from
+    
+    Firestore ranked by `best_time_to_arrival` (ascending), ignoring values equal
+    to 0. Reports rank, boat_name, skipper_name, and best_time_to_arrival.
+    """
+    def format_duration_hms(seconds: float | int) -> str:
+      """Converts a duration in seconds into a readable hours, minutes, and seconds string."""
+      total_seconds = max(0, int(round(seconds)))
+      hours = total_seconds // 3600
+      minutes = (total_seconds % 3600) // 60
+      secs = total_seconds % 60
+      return f"{hours}h {minutes}m {secs}s"
+    db = GetFirestoreClient()
+    
+    # Query boats with best_time_to_arrival > 0, ordered fastest first, up to 20
+    query = (
       db.collection("boats")
       .where("best_time_to_arrival", ">", 0)
       .order_by("best_time_to_arrival", direction=firestore.Query.ASCENDING)
       .limit(20)
-  )
-
-  docs = list(query.stream())
-
-  if not docs:
+    )
+    
+    docs = list(query.stream())
+    
+    if not docs:
     return "🏆 Hall of Fame\n\nNo valid arrival times recorded yet."
-
-  lines = ["🏆 Hall of Fame (Top 20)", ""]
-
-  for rank, doc in enumerate(docs, start=1):
+    
+    lines = ["🏆 Hall of Fame (Top 20)", ""]
+    
+    for rank, doc in enumerate(docs, start=1):
     data = doc.to_dict() or {}
     best_time = data.get("best_time_to_arrival")
-
+    
     # Extra safeguard in case a value is 0 or None
     if best_time is None or best_time == 0:
       continue
-
+    
     boat_name = data.get("boat_name") or doc.id
     skipper_name = data.get("skipper_name") or "Unknown Skipper"
-
+    
     lines.append(
         f"{rank}. {boat_name} — Skipper: {skipper_name} | "
-        f"Best Time to Arrival: {best_time}"
+        f"Best Time to Arrival: {format_duration_hms(best_time)}"
     )
-
-  return "\n".join(lines)
+    
+    return "\n".join(lines)
 
 print("DEBUG: App started", flush=True)
 

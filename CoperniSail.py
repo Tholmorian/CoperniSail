@@ -1568,7 +1568,7 @@ def MainLoop():
         if BoatData["boat_key"]!=st.session_state.BoatData["boat_key"]:
             print('DEBUG: key changed', flush=True)
             BoatData=GetMyBoat(BoatData["boat_key"])            
-            boat_data("last_connection")=datetime.now(timezone.utc).isoformat()
+            boat_data["last_connection"]=datetime.now(timezone.utc).isoformat()
             st.session_state.boat_name=BoatData["boat_name"]
             st.session_state.skipper_name=BoatData["skipper_name"]
             st.session_state.heading_target=float(BoatData["heading_target"])

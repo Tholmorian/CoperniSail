@@ -1625,10 +1625,10 @@ def GetHallOfFame():
         
         lines.append(
             f"{rank}. {boat_name} — Skipper: {skipper_name} | "
-            f"Best Time to Arrival: {format_duration_hms(best_time)\n}"
+            f"Best Time to Arrival: {format_duration_hms(best_time)}\n\n"
         )
     
-    return "\n".join(lines)
+    return "\n\n".join(lines)
 
 print("DEBUG: App started", flush=True)
 

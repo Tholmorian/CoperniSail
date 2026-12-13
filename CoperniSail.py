@@ -1408,8 +1408,8 @@ def DrawInterface(boat_data, AIS_data,waypoints):
             with st.container(key="true_heading_panel"):
 
                 st.metric(
-                    "Heading",
-                    f"{heading:.0f} °"
+                    "GPS Heading",
+                    f"{true_heading:.0f} °"
                 )
 
         with nav_col2:
@@ -1417,8 +1417,8 @@ def DrawInterface(boat_data, AIS_data,waypoints):
             with st.container(key="speed_panel"):
 
                 st.metric(
-                    "Speed",
-                    f"{speed_knots:.1f} kn"
+                    "GPS Speed",
+                    f"{true_speed_knots:.1f} kn"
                 )
 
         # -----------------------------------------------------

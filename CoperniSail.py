@@ -1324,10 +1324,10 @@ def DrawInterface(boat_data, AIS_data,waypoints):
         # -----------------------------------------------------
         # HALL OF FAME
         # -----------------------------------------------------
-        #if boat_data["information"].startswith("You finished"):
+        if boat_data["information"].startswith("You finished"):
         if "hall_of_fame" not in st.session_state:
-            st.session_state.hall_of_fame = GetHallOfFame()
-        add_map_text_overlay(m, st.session_state.hall_of_fame, top_px=15, left_px=60, font_size_px=18)
+                st.session_state.hall_of_fame = GetHallOfFame()
+            add_map_text_overlay(m, st.session_state.hall_of_fame, top_px=15, left_px=60, font_size_px=18)
             
         # -----------------------------------------------------
         # DISPLAY MAP

@@ -1628,7 +1628,7 @@ def GetHallOfFame():
             f"Best Time to Arrival: {format_duration_hms(best_time)}"
         )
     
-    return join(lines)
+    return lines
 
 print("DEBUG: App started", flush=True)
 

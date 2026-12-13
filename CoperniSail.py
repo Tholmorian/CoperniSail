@@ -1613,8 +1613,8 @@ def GetHallOfFame():
     lines = ["🏆 Hall of Fame (Top 20)", ""]
     
     for rank, doc in enumerate(docs, start=1):
-    data = doc.to_dict() or {}
-    best_time = data.get("best_time_to_arrival")
+        data = doc.to_dict() or {}
+        best_time = data.get("best_time_to_arrival")
     
     # Extra safeguard in case a value is 0 or None
     if best_time is None or best_time == 0:

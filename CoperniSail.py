@@ -1624,11 +1624,11 @@ def GetHallOfFame():
         skipper_name = data.get("skipper_name") or "Unknown Skipper"
         
         lines.append(
-            f"{rank}. {boat_name} — Skipper: {skipper_name} | "
+            f"{rank}. Boat: {boat_name} — Skipper: {skipper_name} | "
             f"Best Time to Arrival: {format_duration_hms(best_time)}"
         )
-    
-    return " ".join(lines)
+    out=" ".join(lines)
+    return out
 
 print("DEBUG: App started", flush=True)
 

@@ -1599,13 +1599,13 @@ def GetHallOfFame():
     
     # Query boats with best_time_to_arrival > 0, ordered fastest first, up to 20
     query = (
-      db.collection("boats")
+      db.collection("sim_state")
       .where("best_time_to_arrival", ">", 0)
       .order_by("best_time_to_arrival", direction=firestore.Query.ASCENDING)
       .limit(20)
     )
-    print(f'DEBUG: query {query} ', flush=True)
     docs = list(query.stream())
+    print(f'DEBUG: hall of fame docs {docs} ', flush=True)
     
     if not docs:
         return "🏆 Hall of Fame\n\nNo valid arrival times recorded yet."

@@ -1605,7 +1605,7 @@ def GetHallOfFame():
       .limit(20)
     )
     docs = list(query.stream())
-    print(f'DEBUG: hall of fame docs {docs} ', flush=True)
+    print('DEBUG: Hall of fame loaded', flush=True)
     
     if not docs:
         return "🏆 Hall of Fame\n\nNo valid arrival times recorded yet."
@@ -1625,7 +1625,7 @@ def GetHallOfFame():
         
         lines.append(
             f"{rank}. {boat_name} — Skipper: {skipper_name} | "
-            f"Best Time to Arrival: {format_duration_hms(best_time)}"
+            f"Best Time to Arrival: {format_duration_hms(best_time)\n}"
         )
     
     return "\n".join(lines)

@@ -101,7 +101,7 @@ def MakeBoat(key: str, waypoints: dict) -> dict:
         "true_speed": 0,
         "tack": "stopped",
         "min_wind_angle": 50,
-        "max_wind_angle": 180,
+        "max_wind_angle": 160,
         "speed": 0,
         "best_time_to_arrival": 0,
         "start_time": now_iso,

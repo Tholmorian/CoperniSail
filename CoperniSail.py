@@ -892,6 +892,28 @@ def DrawInterface(boat_data, AIS_data,waypoints):
     """
     Draw the CoperniSail user interface.
     """
+    def add_map_text_overlay(
+        m, text, top_px=15, left_px=15, font_size_px=18, color="yellow"
+    ):
+      """Adds a transparent-background text overlay fixed over the Folium map."""
+      overlay_html = f"""
+        <div style="
+            position: fixed;
+            top: {top_px}px;
+            left: {left_px}px;
+            z-index: 9999;
+            background-color: transparent;
+            color: {color};
+            font-family: Arial, sans-serif;
+            font-size: {font_size_px}px;
+            font-weight: bold;
+            text-shadow: 1px 1px 2px rgba(0, 0, 0, 0.8);
+            pointer-events: none;
+        ">
+            {text}
+        </div>
+        """
+      m.get_root().html.add_child(folium.Element(overlay_html))
     # ---------------------------------------------------------
     # 1. BOAT DATA
     # ---------------------------------------------------------
@@ -1297,7 +1319,7 @@ def DrawInterface(boat_data, AIS_data,waypoints):
                     fill_opacity=0.8,
                     tooltip=folium.Tooltip(tooltip)
                 ).add_to(m)
-
+        add_map_text_overlay(m, "zamiugmqfbfqmrsbgoùnvùoernvùoirqgùqebovùovnae", top_px=15, left_px=60, font_size_px=18)
         # -----------------------------------------------------
         # DISPLAY MAP
         # -----------------------------------------------------

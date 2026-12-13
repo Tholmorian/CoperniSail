@@ -1319,7 +1319,7 @@ def DrawInterface(boat_data, AIS_data,waypoints):
                     fill_opacity=0.8,
                     tooltip=folium.Tooltip(tooltip)
                 ).add_to(m)
-        add_map_text_overlay(m, "zamiugmqfbfqmrsbgoùnvùoernvùoirqgùqebovùovnae", top_px=15, left_px=60, font_size_px=18)
+        add_map_text_overlay(m, GetHallOfFame(), top_px=15, left_px=60, font_size_px=18)
         # -----------------------------------------------------
         # DISPLAY MAP
         # -----------------------------------------------------
@@ -1570,6 +1570,49 @@ def UpdateBoat(BoatData,waypoints):
         print(f"DEBUG: BoatData {BoatData["boat_key"]} saved", flush=True)
     return BoatData, AisData
 
+from firebase_admin import firestore
+
+
+def GetHallOfFame():
+  """Returns a formatted Hall of Fame text listing the top 20 boats from
+
+  Firestore ranked by `best_time_to_arrival` (ascending), ignoring values equal
+  to 0. Reports rank, boat_name, skipper_name, and best_time_to_arrival.
+  """
+  db = get_firestore_client()
+
+  # Query boats with best_time_to_arrival > 0, ordered fastest first, up to 20
+  query = (
+      db.collection("boats")
+      .where("best_time_to_arrival", ">", 0)
+      .order_by("best_time_to_arrival", direction=firestore.Query.ASCENDING)
+      .limit(20)
+  )
+
+  docs = list(query.stream())
+
+  if not docs:
+    return "🏆 Hall of Fame\n\nNo valid arrival times recorded yet."
+
+  lines = ["🏆 Hall of Fame (Top 20)", ""]
+
+  for rank, doc in enumerate(docs, start=1):
+    data = doc.to_dict() or {}
+    best_time = data.get("best_time_to_arrival")
+
+    # Extra safeguard in case a value is 0 or None
+    if best_time is None or best_time == 0:
+      continue
+
+    boat_name = data.get("boat_name") or doc.id
+    skipper_name = data.get("skipper_name") or "Unknown Skipper"
+
+    lines.append(
+        f"{rank}. {boat_name} — Skipper: {skipper_name} | "
+        f"Best Time to Arrival: {best_time}"
+    )
+
+  return "\n".join(lines)
 
 print("DEBUG: App started", flush=True)
 

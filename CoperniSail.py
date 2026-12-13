@@ -1608,7 +1608,7 @@ def GetHallOfFame():
     docs = list(query.stream())
     
     if not docs:
-    return "🏆 Hall of Fame\n\nNo valid arrival times recorded yet."
+        return "🏆 Hall of Fame\n\nNo valid arrival times recorded yet."
     
     lines = ["🏆 Hall of Fame (Top 20)", ""]
     

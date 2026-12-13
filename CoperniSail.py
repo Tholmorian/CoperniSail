@@ -1593,8 +1593,11 @@ def MainLoop():
     st.session_state.speed=BoatData["speed"]
     DrawInterface(BoatData, AisData, waypoints)
     BoatData=GetLastBoat()
-    if datetime.now(timezone.utc) - datetime.fromisoformat(BoatData.get("last_update_time")) >= timedelta(minutes=5):
+    delay=datetime.now(timezone.utc) - datetime.fromisoformat(BoatData.get("last_update_time"))
+    while  delay>= timedelta(minutes=5):
         BoatData, AisData=UpdateBoat(BoatData,waypoints)
+        BoatData=GetLastBoat()
+        delay=datetime.now(timezone.utc) - datetime.fromisoformat(BoatData.get("last_update_time"))
     return
     
 MainLoop()

@@ -912,7 +912,7 @@ def DrawInterface(boat_data, AIS_data,waypoints):
             text-shadow: 1px 1px 2px rgba(0, 0, 0, 0.8);
             pointer-events: none;
         ">
-            {text}
+            {text.replace("\n", "<br>")}
         </div>
         """
       m.get_root().html.add_child(folium.Element(overlay_html))
@@ -1625,10 +1625,10 @@ def GetHallOfFame():
         
         lines.append(
             f"{rank}. {boat_name} — Skipper: {skipper_name} | "
-            f"Best Time to Arrival: {format_duration_hms(best_time)}\n\n"
+            f"Best Time to Arrival: {format_duration_hms(best_time)}"
         )
     
-    return "\n\n".join(lines)
+    return "\n".join(lines)
 
 print("DEBUG: App started", flush=True)
 

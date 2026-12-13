@@ -1579,7 +1579,7 @@ def GetHallOfFame():
   Firestore ranked by `best_time_to_arrival` (ascending), ignoring values equal
   to 0. Reports rank, boat_name, skipper_name, and best_time_to_arrival.
   """
-  db = get_firestore_client()
+  db = GetFirestoreClient()
 
   # Query boats with best_time_to_arrival > 0, ordered fastest first, up to 20
   query = (

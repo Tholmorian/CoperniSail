@@ -1616,17 +1616,17 @@ def GetHallOfFame():
         data = doc.to_dict() or {}
         best_time = data.get("best_time_to_arrival")
     
-    # Extra safeguard in case a value is 0 or None
-    if best_time is None or best_time == 0:
-        continue
-    
-    boat_name = data.get("boat_name") or doc.id
-    skipper_name = data.get("skipper_name") or "Unknown Skipper"
-    
-    lines.append(
-        f"{rank}. {boat_name} — Skipper: {skipper_name} | "
-        f"Best Time to Arrival: {format_duration_hms(best_time)}"
-    )
+        # Extra safeguard in case a value is 0 or None
+        if best_time is None or best_time == 0:
+            continue
+        
+        boat_name = data.get("boat_name") or doc.id
+        skipper_name = data.get("skipper_name") or "Unknown Skipper"
+        
+        lines.append(
+            f"{rank}. {boat_name} — Skipper: {skipper_name} | "
+            f"Best Time to Arrival: {format_duration_hms(best_time)}"
+        )
     
     return "\n".join(lines)
 

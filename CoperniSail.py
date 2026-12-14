@@ -1648,22 +1648,16 @@ def MainLoop():
     if ValidKey(BoatData["boat_key"]):
         if BoatData["boat_key"]!=st.session_state.BoatData["boat_key"]:
             print('DEBUG: key changed', flush=True)
-            BoatData=GetMyBoat(BoatData["boat_key"])            
+            BoatData=GetMyBoat(BoatData["boat_key"])
+            if BoatData is None:
+                BoatData = MakeBoat(BoatData["boat_key"],waypoints)
+                print(f"DEBUG: New boat {BoatData["boat_key"]} created", flush=True)
             BoatData["last_connection"]=datetime.now(timezone.utc).isoformat()
             st.session_state.boat_name=BoatData["boat_name"]
             st.session_state.skipper_name=BoatData["skipper_name"]
             st.session_state.heading_target=float(BoatData["heading_target"])
             st.session_state.tack=BoatData["tack"]         
             st.session_state.information=BoatData["information"]   
-            print(f'DEBUG: BoatData loaded {BoatData["boat_key"]}', flush=True)
-        if BoatData is None:
-            BoatData = MakeBoat(BoatData["boat_key"],waypoints)
-            st.session_state.boat_name=BoatData["boat_name"]
-            st.session_state.skipper_name=BoatData["skipper_name"]
-            st.session_state.heading_target=float(BoatData["heading_target"])
-            st.session_state.tack=BoatData["tack"]         
-            st.session_state.information=BoatData["information"]   
-            print(f"DEBUG: New boat {BoatData["boat_key"]} created", flush=True)
     else:
         BoatData["information"]="Boat key not valid"
         print(f'DEBUG: BoatData["boat_key"] {BoatData["boat_key"]} NOT valid', flush=True)

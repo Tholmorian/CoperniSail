@@ -1646,11 +1646,11 @@ def MainLoop():
     if "boat_key" in st.session_state:
         BoatData = GetUserInput(BoatData) 
     if ValidKey(BoatData["boat_key"]):
-        if BoatData["boat_key"]!=st.session_state.boat_key:
+        if BoatData["boat_key"]!=st.session_state.BoatData["boat_key"]:
             print('DEBUG: key changed', flush=True)
             BoatData=GetMyBoat(BoatData["boat_key"])
             if BoatData is None:
-                BoatData = MakeBoat(st.session_state.BoatData["boat_key"],waypoints)
+                BoatData = MakeBoat(st.session_state.boat_key,waypoints)
                 print(f"DEBUG: New boat {BoatData["boat_key"]} created", flush=True)
             BoatData["last_connection"]=datetime.now(timezone.utc).isoformat()
             st.session_state.boat_name=BoatData["boat_name"]

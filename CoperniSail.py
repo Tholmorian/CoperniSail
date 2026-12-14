@@ -1646,7 +1646,7 @@ def MainLoop():
     if "boat_key" in st.session_state:
         BoatData = GetUserInput(BoatData) 
     if ValidKey(BoatData["boat_key"]):
-        if BoatData["boat_key"]!=st.session_state.BoatData["boat_key"]:
+        if BoatData["boat_key"]!=st.session_state.boat_key:
             print('DEBUG: key changed', flush=True)
             BoatData=GetMyBoat(BoatData["boat_key"])
             if BoatData is None:

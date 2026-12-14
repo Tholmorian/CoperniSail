@@ -1669,8 +1669,10 @@ def MainLoop():
     DrawInterface(BoatData, AisData, waypoints)
     BoatData=GetLastBoat()
     delay=datetime.now(timezone.utc) - datetime.fromisoformat(BoatData.get("last_update_time"))
-    while  delay>= timedelta(minutes=5):
+    i=0
+    while  (delay>= timedelta(minutes=5))&(i<3):
         BoatData, AisData=UpdateBoat(BoatData,waypoints)
+        i=i+1
         BoatData=GetLastBoat()
         delay=datetime.now(timezone.utc) - datetime.fromisoformat(BoatData.get("last_update_time"))
     return

@@ -197,7 +197,7 @@ def GetMyBoat(key):
   doc = doc_ref.get()
 
   if not doc.exists:
-    st.warning(f"No boat found with key: {key}")
+    print(f"DEBUG: No boat found with key: {key}", flush=True)
     return None
 
   # Get the existing boat data as a dictionary

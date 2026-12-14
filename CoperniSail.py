@@ -1511,10 +1511,10 @@ def UpdateBoat(BoatData,waypoints):
         AisData= st.session_state.get("AisData", {})
         if datetime.now(timezone.utc) - datetime.fromisoformat(AisData.get("request_time")) > timedelta(minutes=5):
             AisData= GetAisData(BoatData["latitude"],BoatData["longitude"])
-            print(f'DEBUG: AisData from time {AisData}', flush=True)
+            print(f'DEBUG: AisData from time', flush=True)
         if CalcDistance(BoatData["latitude"],BoatData["longitude"],AisData.get("request_latitude",0),AisData.get("request_longitude",0))>1:
             AisData= GetAisData(BoatData["latitude"],BoatData["longitude"])
-            print(f'DEBUG: AisData from distance {AisData}', flush=True)
+            print(f'DEBUG: AisData from distance', flush=True)
     else:
         AisData=GetAisData(BoatData["latitude"],BoatData["longitude"])
     st.session_state.AisData=AisData

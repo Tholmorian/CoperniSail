@@ -152,6 +152,7 @@ def GetWaypoint() -> dict:
 
 @st.cache_resource
 def GetFirestoreClient():
+  print("DEBUG: GetFirestoreClient() start", flush=True)
   """Initializes and returns the Firestore client using Streamlit secrets."""
   if not firebase_admin._apps:
     secret_source = st.secrets.get("Firestore", st.secrets)
@@ -228,6 +229,7 @@ def GetLastBoat():
       .limit(1)
   )
   docs = list(query.stream())
+  print("DEBUG: last boat loaded", flush=True)
 
   if not docs:
     return None

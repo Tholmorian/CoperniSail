@@ -18,6 +18,7 @@ source venv/bin/activate
 
 ## Create secret file
 cd ~/CoperniSail
+
 mkdir -p .streamlit
 nano .streamlit/secrets.toml
 Paste the secrets into the file then ctrl-S ctrl-X

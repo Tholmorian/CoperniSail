@@ -498,7 +498,7 @@ def SimulateMovement(time, boat_data, AIS_data):
     boat_data, AIS_data
         Both dictionaries are updated in place.
     """
-  
+    print("DEBUG: SimulateMovement start", flush=True)    
     EARTH_RADIUS = 6371000.0
     MAX_BOAT_SPEED = 5 * 0.514444  # 5 knots in m/s
     WIND_SPEED_FACTOR = 0.5 # nominal velocity relative to wind speed
@@ -878,16 +878,19 @@ def UpdateBoat(BoatData,waypoints):
     else:
         AisData=GetAisData(BoatData["latitude"],BoatData["longitude"])
     st.session_state.AisData=AisData
+    print('DEBUG: AisData done', flush=True)
     if datetime.now(timezone.utc) - datetime.fromisoformat(BoatData.get("meteo_update_time")) < timedelta(minutes=10):
         print("", flush=True)
     else:
         wind_speed,wind_direction=GetWind(BoatData["latitude"],BoatData["longitude"])
         BoatData["wind_speed"]=wind_speed
         BoatData["wind_direction"]=wind_direction
+        print('DEBUG: GetWind done', flush=True)
         current_speed,current_direction=GetCurrent(BoatData["latitude"],BoatData["longitude"])
         BoatData["current_speed"]=current_speed
         BoatData["current_direction"]=current_direction
         BoatData["meteo_update_time"]=datetime.now(timezone.utc).isoformat()
+        print('DEBUG: GetCurrent done', flush=True)
         print("Meteo updated", flush=True)  
     while datetime.now(timezone.utc) - datetime.fromisoformat(BoatData.get("last_update_time")) >= timedelta(seconds=10):
         newTime= (datetime.fromisoformat(BoatData["last_update_time"])+timedelta(seconds=10))

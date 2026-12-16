@@ -903,6 +903,7 @@ def UpdateBoat(BoatData,waypoints):
         else:
             BoatData["tack"]="stopped"
             BoatData["last_update_time"]=datetime.now(timezone.utc).isoformat()
+        print('DEBUG: CheckCollision', flush=True)
         collision=CheckCollision(BoatData, AisData)
         if len(collision)>0:
             print(f"DEBUG: Collision detected with boat {collision}", flush=True)
@@ -918,6 +919,7 @@ def UpdateBoat(BoatData,waypoints):
             BoatData["longitude"]=waypoints["longitude"][0]
             BoatData["tack"]="stopped"
             BoatData["last_waypoint"]=0        
+        print('DEBUG: CheckWaypoint', flush=True)
         waypoint=CheckWaypoint(BoatData["latitude"],BoatData["longitude"],waypoints)
         if (waypoint==0) and (int(BoatData["last_waypoint"])==0):
             BoatData["last_waypoint"]=1
@@ -941,6 +943,7 @@ def UpdateBoat(BoatData,waypoints):
             BoatData["longitude"]=waypoints["longitude"][0]
             BoatData["tack"]="stopped"
             BoatData["last_waypoint"]=0   
+    print('DEBUG: ValidKey', flush=True)
     if ValidKey(BoatData["boat_key"]):
         SaveBoat(BoatData)
         print(f"DEBUG: BoatData {BoatData["boat_key"]} saved", flush=True)

@@ -16,8 +16,6 @@ from datetime import datetime, timedelta, timezone
 import json
 from roaring_landmask import RoaringLandmask
 import html
-import folium
-from streamlit_folium import st_folium
 import logging
 
 def GenerateKey():
@@ -150,7 +148,6 @@ def GetWaypoint() -> dict:
 
     return waypoints_dict
 
-@st.cache_resource
 def GetFirestoreClient():
   print("DEBUG: GetFirestoreClient start", flush=True)
   """Initializes and returns the Firestore client using Streamlit secrets."""
@@ -167,6 +164,7 @@ def GetFirestoreClient():
   return firestore.client(database_id="copernisail-boat-data")
 
 def SaveBoat(boat_data: dict) -> None:
+    print('DEBUG: SaveBoat start', flush=True)
     """
     Saves the boat defined in the dictionary boat_data into the Firestore database.
     Uses credentials stored under [Firestore] in Streamlit secrets.
@@ -181,7 +179,7 @@ def SaveBoat(boat_data: dict) -> None:
 
     # 3. Save or update the document in the 'sim_state' collection
     db.collection("sim_state").document(boat_key).set(boat_data)
-
+     print('DEBUG: SaveBoat done', flush=True)
 
 
 

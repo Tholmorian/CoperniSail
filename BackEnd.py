@@ -872,8 +872,7 @@ def CheckWaypoint(latitude, longitude, waypoints):
 
 def UpdateBoat(BoatData,waypoints):
     print('DEBUG: UpdateBoat start', flush=True)
-    if "AisData" in st.session_state:
-        AisData= st.session_state.get("AisData", {})
+    if "AisData" in locals():
         if datetime.now(timezone.utc) - datetime.fromisoformat(AisData.get("request_time")) > timedelta(minutes=5):
             AisData= GetAisData(BoatData["latitude"],BoatData["longitude"])
             print(f'DEBUG: AisData from time', flush=True)
@@ -882,7 +881,6 @@ def UpdateBoat(BoatData,waypoints):
             print(f'DEBUG: AisData from distance', flush=True)
     else:
         AisData=GetAisData(BoatData["latitude"],BoatData["longitude"])
-    st.session_state.AisData=AisData
     print('DEBUG: AisData done', flush=True)
     if datetime.now(timezone.utc) - datetime.fromisoformat(BoatData.get("meteo_update_time")) < timedelta(minutes=10):
         print("", flush=True)
@@ -952,10 +950,9 @@ def UpdateBoat(BoatData,waypoints):
 
 def MainLoop():
     print("DEBUG: MainLoop start", flush=True)
-    if "waypoints" not in st.session_state:
+    if "waypoints" not in locals():
         st.session_state.waypoints=GetWaypoint()
         print("DEBUG: waypoints loaded", flush=True)
-    waypoints=st.session_state.waypoints
     BoatData=GetLastBoat()
     delay=datetime.now(timezone.utc) - datetime.fromisoformat(BoatData.get("last_update_time"))
     i=0

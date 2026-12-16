@@ -963,5 +963,5 @@ def MainLoop():
         delay=datetime.now(timezone.utc) - datetime.fromisoformat(BoatData.get("last_update_time"))
     return
 
-global FirestoreClient=GetFirestoreClient()
+FirestoreClient=GetFirestoreClient()
 MainLoop()

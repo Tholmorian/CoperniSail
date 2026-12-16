@@ -506,6 +506,8 @@ def SimulateMovement(time, boat_data, AIS_data):
     if boat_data["skipper_name"].startswith(st.secrets["CheatCode"]["FullSpeed"]):
         MAX_BOAT_SPEED=MAX_BOAT_SPEED*4
         WIND_SPEED_FACTOR=WIND_SPEED_FACTOR*4
+        
+    print('DEBUG: CheatCode done', flush=True)
 
     def _to_utc(value):
         """Convert a datetime or ISO timestamp to timezone-aware UTC."""
@@ -896,6 +898,7 @@ def UpdateBoat(BoatData,waypoints):
         print('DEBUG: GetCurrent done', flush=True)
         print("Meteo updated", flush=True)  
     while datetime.now(timezone.utc) - datetime.fromisoformat(BoatData.get("last_update_time")) >= timedelta(seconds=10):
+        print('DEBUG: last_update_time >= timedelta(seconds=10)', flush=True)
         newTime= (datetime.fromisoformat(BoatData["last_update_time"])+timedelta(seconds=10))
         if datetime.now(timezone.utc) - datetime.fromisoformat(BoatData.get("last_update_time")) <= timedelta(minutes=15):
             BoatData, AisData=SimulateMovement(newTime.isoformat(), BoatData, AisData)

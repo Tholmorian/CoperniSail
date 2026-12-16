@@ -654,6 +654,7 @@ def SimulateMovement(time, boat_data, AIS_data):
     # ---------------------------------------------------------
     # 1. Simulate user's boat
     # ---------------------------------------------------------
+    print("DEBUG: Simulate user's boat start", flush=True)
 
     last_update = _to_utc(boat_data["last_update_time"])
 
@@ -738,6 +739,7 @@ def SimulateMovement(time, boat_data, AIS_data):
     # ---------------------------------------------------------
     # 2. Simulate AIS vessels
     # ---------------------------------------------------------
+    print("DEBUG: Simulate AIS vessels start", flush=True)
 
     if not AIS_data:
         return boat_data, AIS_data
@@ -796,7 +798,8 @@ def SimulateMovement(time, boat_data, AIS_data):
         AIS_data["latitude"][i] = new_latitude
         AIS_data["longitude"][i] = new_longitude
         AIS_data["update_time"][i] = target_time_str
-
+        
+    print("DEBUG: Simulate done", flush=True)
     return boat_data, AIS_data
 
 def CalcDistance(lat1,lon1,lat2,lon2): #returns distance in NM from position in degree

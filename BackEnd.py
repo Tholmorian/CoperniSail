@@ -149,7 +149,7 @@ def GetWaypoint() -> dict:
     return waypoints_dict
 
 def GetFirestoreClient():
-    if FirestoreClient not in globals():
+    if 'FirestoreClient' not in globals():
       print("DEBUG: GetFirestoreClient start", flush=True)
       """Initializes and returns the Firestore client using Streamlit secrets."""
       if not firebase_admin._apps:

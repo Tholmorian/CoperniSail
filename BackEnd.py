@@ -152,7 +152,7 @@ def GetWaypoint() -> dict:
 
 @st.cache_resource
 def GetFirestoreClient():
-  print("DEBUG: GetFirestoreClient() start", flush=True)
+  print("DEBUG: GetFirestoreClient start", flush=True)
   """Initializes and returns the Firestore client using Streamlit secrets."""
   if not firebase_admin._apps:
     secret_source = st.secrets.get("Firestore", st.secrets)
@@ -163,6 +163,7 @@ def GetFirestoreClient():
     firebase_admin.initialize_app(cred)
 
   # Connect to your named database
+  print('DEBUG: GetFirestoreClient done', flush=True)
   return firestore.client(database_id="copernisail-boat-data")
 
 def SaveBoat(boat_data: dict) -> None:
@@ -184,36 +185,8 @@ def SaveBoat(boat_data: dict) -> None:
 
 
 
-def GetMyBoat(key):
-  """Query the data of the boat with `key` in the Firestore database.
-
-  Updates its last_update_time to now and returns a dictionary with the
-  boat_data.
-  """
-  db = GetFirestoreClient()
-
-  # Reference to the specific boat document by its key
-  # (Adjust "boats" if your collection has a different name)
-  doc_ref = db.collection("sim_state").document(key)
-
-  doc = doc_ref.get()
-
-  if not doc.exists:
-    print(f"DEBUG: No boat found with key: {key}", flush=True)
-    return None
-
-  # Get the existing boat data as a dictionary
-  boat_data = doc.to_dict()
-
-  # Update last_update_time to current UTC time
-  now_iso = datetime.now(timezone.utc).isoformat()
-  doc_ref.update({"last_update_time": now_iso})
-
-  return boat_data
-
-
-
 def GetLastBoat():
+  print('DEBUG: GetLastBoat start', flush=True)
   """Query the data of the boat with the oldest last_update_time in the
 
   Firestore database. Update its last_update_time to now in UTC ISO format.
@@ -243,7 +216,7 @@ def GetLastBoat():
 
   # Update the last_update_time field in Firestore
   doc.reference.update({"last_update_time": now_iso})
-
+  print('DEBUG: GetLastBoat done', flush=True)
   return boat_data
 
 def GetCurrent(latitude,longitude):
@@ -893,6 +866,7 @@ def CheckWaypoint(latitude, longitude, waypoints):
     return 0
 
 def UpdateBoat(BoatData,waypoints):
+    print('DEBUG: UpdateBoat start', flush=True)
     if "AisData" in st.session_state:
         AisData= st.session_state.get("AisData", {})
         if datetime.now(timezone.utc) - datetime.fromisoformat(AisData.get("request_time")) > timedelta(minutes=5):
@@ -963,6 +937,7 @@ def UpdateBoat(BoatData,waypoints):
     if ValidKey(BoatData["boat_key"]):
         SaveBoat(BoatData)
         print(f"DEBUG: BoatData {BoatData["boat_key"]} saved", flush=True)
+    print('DEBUG: UpdateBoat done', flush=True)
     return BoatData, AisData
 
 

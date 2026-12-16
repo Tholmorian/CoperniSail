@@ -951,7 +951,7 @@ def UpdateBoat(BoatData,waypoints):
 def MainLoop():
     print("DEBUG: MainLoop start", flush=True)
     if "waypoints" not in locals():
-        st.session_state.waypoints=GetWaypoint()
+        waypoints=GetWaypoint()
         print("DEBUG: waypoints loaded", flush=True)
     BoatData=GetLastBoat()
     delay=datetime.now(timezone.utc) - datetime.fromisoformat(BoatData.get("last_update_time"))

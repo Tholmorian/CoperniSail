@@ -149,19 +149,20 @@ def GetWaypoint() -> dict:
     return waypoints_dict
 
 def GetFirestoreClient():
-  print("DEBUG: GetFirestoreClient start", flush=True)
-  """Initializes and returns the Firestore client using Streamlit secrets."""
-  if not firebase_admin._apps:
-    secret_source = st.secrets.get("Firestore", st.secrets)
-    cred_dict = dict(secret_source)
-    if "private_key" in cred_dict:
-      cred_dict["private_key"] = cred_dict["private_key"].replace("\\n", "\n")
-    cred = credentials.Certificate(cred_dict)
-    firebase_admin.initialize_app(cred)
-
-  # Connect to your named database
-  print('DEBUG: GetFirestoreClient done', flush=True)
-  return firestore.client(database_id="copernisail-boat-data")
+    if FirestoreClient not in globals():
+      print("DEBUG: GetFirestoreClient start", flush=True)
+      """Initializes and returns the Firestore client using Streamlit secrets."""
+      if not firebase_admin._apps:
+        secret_source = st.secrets.get("Firestore", st.secrets)
+        cred_dict = dict(secret_source)
+        if "private_key" in cred_dict:
+          cred_dict["private_key"] = cred_dict["private_key"].replace("\\n", "\n")
+        cred = credentials.Certificate(cred_dict)
+        firebase_admin.initialize_app(cred)
+      # Connect to your named database
+      print('DEBUG: GetFirestoreClient done', flush=True)
+      return firestore.client(database_id="copernisail-boat-data")
+    else return FirestoreClient
 
 def SaveBoat(boat_data: dict) -> None:
     print('DEBUG: SaveBoat start', flush=True)
@@ -960,5 +961,6 @@ def MainLoop():
         BoatData=GetLastBoat()
         delay=datetime.now(timezone.utc) - datetime.fromisoformat(BoatData.get("last_update_time"))
     return
-    
+
+global FirestoreClient=GetFirestoreClient()
 MainLoop()

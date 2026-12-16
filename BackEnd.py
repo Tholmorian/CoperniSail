@@ -162,7 +162,8 @@ def GetFirestoreClient():
       # Connect to your named database
       print('DEBUG: GetFirestoreClient done', flush=True)
       return firestore.client(database_id="copernisail-boat-data")
-    else return FirestoreClient
+    else :
+        return FirestoreClient
 
 def SaveBoat(boat_data: dict) -> None:
     print('DEBUG: SaveBoat start', flush=True)

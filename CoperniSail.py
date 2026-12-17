@@ -256,7 +256,8 @@ def GetCurrent(latitude,longitude):
           password=st.secrets["CopernicusMarine"]["password"],
       )
     except Exception as e:
-      st.error(f"Copernicus login failed: {e}")
+      st.warning(f"Copernicus login failed: {e}")
+      print(f"DEBUG: Copernicus login failed: {e}", flush=True)
   try:
     now = datetime.now(timezone.utc)
     current_time_str = now.strftime("%Y-%m-%d %H:%M:%S")
@@ -281,6 +282,7 @@ def GetCurrent(latitude,longitude):
   except Exception as e:
     current_speed, current_direction = None,None
     st.warning(f"Could not load current: {e}")
+    print(f"DEBUG: Could not load current: {e}", flush=True)
   return current_speed, current_direction
 
 def GetWind(latitude,longitude):
@@ -299,6 +301,7 @@ def GetWind(latitude,longitude):
     wind_dir = current_weather.get("wind_direction_10m", 180.0)
   except Exception as e:
     st.warning(f"Could not load wind: {e}")
+    print(f"DEBUG: Could not load wind: {e}", flush=True)
   return w_speed_ms,  wind_dir
 
 def GetAisData(latitude,longitude):
@@ -316,8 +319,9 @@ def GetAisData(latitude,longitude):
     resp = requests.get(ais_url)
     resp.raise_for_status()
     geo_data = resp.json()
-  except Exception:
-    st.warning("Could not load AIS data")
+  except Exception as e:
+    st.warning(f"Could not load AIS data: {e}")
+    print(f"DEBUG: Could not load AIS data: {e}", flush=True)
   if geo_data and "features" in geo_data:
     AisData={"latitude":[],"longitude":[],"speed":[],"heading":[],"update_time":[],"length":[],"name":[]}
     for vessel in geo_data["features"]:
@@ -1612,7 +1616,7 @@ def GetHallOfFame():
     if not docs:
         return "🏆 Hall of Fame\n\nNo valid arrival times recorded yet."
     
-    lines = ["🏆 Hall of Fame (Top 20)", ""]
+    lines = ["🏆 Hall of Fame", ""]
     
     for rank, doc in enumerate(docs, start=1):
         data = doc.to_dict() or {}

@@ -285,7 +285,7 @@ def GetCurrent(latitude,longitude):
     print(f"DEBUG: Could not load current: {e}", flush=True)
   return current_speed, current_direction
 
-def GetWind(latitude,longitude):
+def GetWindOld(latitude,longitude):
   # Fetch Live Predicted Wind via Open-Meteo API (No API key required)
   w_speed_ms = None
   wind_dir = None
@@ -303,6 +303,28 @@ def GetWind(latitude,longitude):
     st.warning(f"Could not load wind: {e}")
     print(f"DEBUG: Could not load wind: {e}", flush=True)
   return w_speed_ms,  wind_dir
+
+def GetWind(latitude, longitude):
+  # Fetch Live Wind via WeatherAPI.com (API key required)
+  w_speed_ms = None
+  wind_dir = None
+  try:
+    api_key = st.secrets["WeatherApi"]["key"]
+    weather_url = (
+        f"https://api.weatherapi.com/v1/current.json?key={api_key}"
+        f"&q={latitude},{longitude}"
+    )
+    resp = requests.get(weather_url, timeout=10)
+    resp.raise_for_status()
+    current_weather = resp.json().get("current", {})
+
+    wind_kph = current_weather.get("wind_kph")
+    w_speed_ms = float(wind_kph) / 3.6 if wind_kph is not None else 0.0
+    wind_dir = float(current_weather.get("wind_degree", 180.0))
+  except Exception as e:
+    st.warning(f"Could not load wind: {e}")
+    print(f"DEBUG: Could not load wind: {e}", flush=True)
+  return w_speed_ms, wind_dir
 
 def GetAisData(latitude,longitude):
   # Fetch AIS Vessels

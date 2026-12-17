@@ -1522,11 +1522,11 @@ def UpdateBoat(BoatData,waypoints):
         print("", flush=True)
     else:
         wind_speed,wind_direction=GetWind(BoatData["latitude"],BoatData["longitude"])
-        if wind_speed >=0:
+        if wind_speed is not None:
             BoatData["wind_speed"]=wind_speed
             BoatData["wind_direction"]=wind_direction
         current_speed,current_direction=GetCurrent(BoatData["latitude"],BoatData["longitude"])
-        if current_speed>=0:
+        if current_speed is not None:
             BoatData["current_speed"]=current_speed
             BoatData["current_direction"]=current_direction
         BoatData["meteo_update_time"]=datetime.now(timezone.utc).isoformat()

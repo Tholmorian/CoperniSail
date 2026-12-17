@@ -279,14 +279,14 @@ def GetCurrent(latitude,longitude):
     angle_rad = math.atan2(eastward_current, northward_current)
     current_direction = math.degrees(angle_rad) % 360
   except Exception as e:
-    current_speed, current_direction = 0,0
+    current_speed, current_direction = None,None
     st.warning(f"Could not load current: {e}")
   return current_speed, current_direction
 
 def GetWind(latitude,longitude):
   # Fetch Live Predicted Wind via Open-Meteo API (No API key required)
-  w_speed_ms = 0.0
-  wind_dir = 180.0
+  w_speed_ms = None
+  wind_dir = None
   try:
     weather_url = (
         f"https://api.open-meteo.com/v1/forecast?latitude={latitude}&longitude={longitude}"
@@ -1522,11 +1522,13 @@ def UpdateBoat(BoatData,waypoints):
         print("", flush=True)
     else:
         wind_speed,wind_direction=GetWind(BoatData["latitude"],BoatData["longitude"])
-        BoatData["wind_speed"]=wind_speed
-        BoatData["wind_direction"]=wind_direction
+        if wind_speed >=0:
+            BoatData["wind_speed"]=wind_speed
+            BoatData["wind_direction"]=wind_direction
         current_speed,current_direction=GetCurrent(BoatData["latitude"],BoatData["longitude"])
-        BoatData["current_speed"]=current_speed
-        BoatData["current_direction"]=current_direction
+        if current_speed>=0:
+            BoatData["current_speed"]=current_speed
+            BoatData["current_direction"]=current_direction
         BoatData["meteo_update_time"]=datetime.now(timezone.utc).isoformat()
         print("Meteo updated", flush=True)  
     while datetime.now(timezone.utc) - datetime.fromisoformat(BoatData.get("last_update_time")) >= timedelta(seconds=10):

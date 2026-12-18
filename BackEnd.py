@@ -313,6 +313,8 @@ def GetAisData(latitude,longitude):
 
 def GetLandmask():
   print('DEBUG: GetLandmask started', flush=True)
+  if "LandMask" in globals():
+    return LandMask
   return RoaringLandmask.new()
 
 def CheckAground(latitude, longitude):
@@ -975,5 +977,6 @@ def MainLoop():
         delay=datetime.now(timezone.utc) - datetime.fromisoformat(BoatData.get("last_update_time"))
     return
 
+LandMask=RoaringLandmask.new()
 FirestoreClient=GetFirestoreClient()
 MainLoop()

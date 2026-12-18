@@ -311,15 +311,16 @@ def GetAisData(latitude,longitude):
     AisData["request_longitude"]=longitude
   return AisData
 
-
-@st.cache_resource
 def GetLandmask():
+  print('DEBUG: GetLandmask started', flush=True)
   return RoaringLandmask.new()
 
 def CheckAground(latitude, longitude):
   print('DEBUG: CheckAground started', flush=True)
   # roaring-landmask expects longitude first, then latitude.
-  return GetLandmask().contains(float(longitude), float(latitude))
+  Landmask=GetLandmask()
+  print(f'DEBUG: Landmask {Landmask}', flush=True)
+  return Landmask.contains(float(longitude), float(latitude))
 
 def DrawBoatTriangle(latitude, longitude, length, heading):
   #"""Calculates the 3 vertices of a triangle centered at the boat's position,

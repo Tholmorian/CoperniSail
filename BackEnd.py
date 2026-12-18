@@ -148,7 +148,6 @@ def GetWaypoint() -> dict:
 
 def GetFirestoreClient():
     if 'FirestoreClient' not in globals():
-      print("DEBUG: GetFirestoreClient start", flush=True)
       """Initializes and returns the Firestore client using Streamlit secrets."""
       if not firebase_admin._apps:
         secret_source = st.secrets.get("Firestore", st.secrets)
@@ -158,13 +157,11 @@ def GetFirestoreClient():
         cred = credentials.Certificate(cred_dict)
         firebase_admin.initialize_app(cred)
       # Connect to your named database
-      print('DEBUG: GetFirestoreClient done', flush=True)
       return firestore.client(database_id="copernisail-boat-data")
     else :
         return FirestoreClient
 
 def SaveBoat(boat_data: dict) -> None:
-    print('DEBUG: SaveBoat start', flush=True)
     """
     Saves the boat defined in the dictionary boat_data into the Firestore database.
     Uses credentials stored under [Firestore] in Streamlit secrets.
@@ -179,12 +176,10 @@ def SaveBoat(boat_data: dict) -> None:
 
     # 3. Save or update the document in the 'sim_state' collection
     db.collection("sim_state").document(boat_key).set(boat_data)
-    print('DEBUG: SaveBoat done', flush=True)
 
 
 
 def GetLastBoat():
-  print('DEBUG: GetLastBoat start', flush=True)
   """Query the data of the boat with the oldest last_update_time in the
 
   Firestore database. Update its last_update_time to now in UTC ISO format.
@@ -200,7 +195,6 @@ def GetLastBoat():
       .limit(1)
   )
   docs = list(query.stream())
-  print("DEBUG: last boat loaded", flush=True)
 
   if not docs:
     return None
@@ -214,7 +208,6 @@ def GetLastBoat():
 
   # Update the last_update_time field in Firestore
   doc.reference.update({"last_update_time": now_iso})
-  print('DEBUG: GetLastBoat done', flush=True)
   return boat_data
 
 def GetCurrent(latitude,longitude):
@@ -275,7 +268,6 @@ def GetWind(latitude, longitude):
     w_speed_ms = float(wind_kph) / 3.6 if wind_kph is not None else 0.0
     wind_dir = float(current_weather.get("wind_degree", 180.0))
   except Exception as e:
-    st.warning(f"Could not load wind: {e}")
     print(f"DEBUG: Could not load wind: {e}", flush=True)
   return w_speed_ms, wind_dir
 
@@ -314,13 +306,11 @@ def GetAisData(latitude,longitude):
   return AisData
 
 def GetLandmask():
-  print('DEBUG: GetLandmask started', flush=True)
   if "LandMask" in globals():
     return LandMask
   return RoaringLandmask.new()
 
 def CheckAground(latitude, longitude):
-  print('DEBUG: CheckAground started', flush=True)
   # roaring-landmask expects longitude first, then latitude.
   Landmask=GetLandmask()
   return Landmask.contains(float(longitude), float(latitude))
@@ -379,7 +369,6 @@ def DrawBoatTriangle(latitude, longitude, length, heading):
 
 
 def CheckCollision(boat_data, AIS_data):
-  print('DEBUG: CheckCollision started', flush=True)
   """Verifies collision between the current boat and the closest boat in AIS_data.
 
   AIS_data is a dictionary of lists (e.g., 'latitude', 'longitude', 'Length',
@@ -482,9 +471,7 @@ def CheckCollision(boat_data, AIS_data):
     return True
 
   if triangles_intersect(my_pts, ais_pts):
-    print('DEBUG: CheckCollision triangles_intersect', flush=True)
     return closest_boat
-  print('DEBUG: CheckCollision done', flush=True)
   return []
 
 def SimulateMovement(time, boat_data, AIS_data):
@@ -504,8 +491,7 @@ def SimulateMovement(time, boat_data, AIS_data):
     -------
     boat_data, AIS_data
         Both dictionaries are updated in place.
-    """
-    print("DEBUG: SimulateMovement start", flush=True)    
+    """  
     EARTH_RADIUS = 6371000.0
     MAX_BOAT_SPEED = 5 * 0.514444  # 5 knots in m/s
     WIND_SPEED_FACTOR = 0.5 # nominal velocity relative to wind speed
@@ -513,8 +499,6 @@ def SimulateMovement(time, boat_data, AIS_data):
     if boat_data["skipper_name"].startswith(st.secrets["CheatCode"]["FullSpeed"]):
         MAX_BOAT_SPEED=MAX_BOAT_SPEED*4
         WIND_SPEED_FACTOR=WIND_SPEED_FACTOR*4
-        
-    print('DEBUG: CheatCode done', flush=True)
 
     def _to_utc(value):
         """Convert a datetime or ISO timestamp to timezone-aware UTC."""
@@ -662,8 +646,7 @@ def SimulateMovement(time, boat_data, AIS_data):
 
     # ---------------------------------------------------------
     # 1. Simulate user's boat
-    # ---------------------------------------------------------
-    print("DEBUG: Simulate user's boat start", flush=True)
+    # ---------------------------------------------------------)
 
     last_update = _to_utc(boat_data["last_update_time"])
 
@@ -748,7 +731,6 @@ def SimulateMovement(time, boat_data, AIS_data):
     # ---------------------------------------------------------
     # 2. Simulate AIS vessels
     # ---------------------------------------------------------
-    print("DEBUG: Simulate AIS vessels start", flush=True)
 
     if not AIS_data:
         return boat_data, AIS_data
@@ -808,7 +790,6 @@ def SimulateMovement(time, boat_data, AIS_data):
         AIS_data["longitude"][i] = new_longitude
         AIS_data["update_time"][i] = target_time_str
         
-    print("DEBUG: Simulate done", flush=True)
     return boat_data, AIS_data
 
 def CalcDistance(lat1,lon1,lat2,lon2): #returns distance in NM from position in degree
@@ -878,39 +859,31 @@ def CheckWaypoint(latitude, longitude, waypoints):
     return 0
 
 def UpdateBoat(BoatData,waypoints):
-    print('DEBUG: UpdateBoat start', flush=True)
     if "AisData" in locals():
         if datetime.now(timezone.utc) - datetime.fromisoformat(AisData.get("request_time")) > timedelta(minutes=5):
             AisData= GetAisData(BoatData["latitude"],BoatData["longitude"])
-            print(f'DEBUG: AisData from time', flush=True)
         if CalcDistance(BoatData["latitude"],BoatData["longitude"],AisData.get("request_latitude",0),AisData.get("request_longitude",0))>1:
             AisData= GetAisData(BoatData["latitude"],BoatData["longitude"])
-            print(f'DEBUG: AisData from distance', flush=True)
     else:
         AisData=GetAisData(BoatData["latitude"],BoatData["longitude"])
-    print('DEBUG: AisData done', flush=True)
     if datetime.now(timezone.utc) - datetime.fromisoformat(BoatData.get("meteo_update_time")) < timedelta(minutes=10):
         print("", flush=True)
     else:
         wind_speed,wind_direction=GetWind(BoatData["latitude"],BoatData["longitude"])
         BoatData["wind_speed"]=wind_speed
         BoatData["wind_direction"]=wind_direction
-        print('DEBUG: GetWind done', flush=True)
         current_speed,current_direction=GetCurrent(BoatData["latitude"],BoatData["longitude"])
         BoatData["current_speed"]=current_speed
         BoatData["current_direction"]=current_direction
         BoatData["meteo_update_time"]=datetime.now(timezone.utc).isoformat()
-        print('DEBUG: GetCurrent done', flush=True)
         print("Meteo updated", flush=True)  
     while datetime.now(timezone.utc) - datetime.fromisoformat(BoatData.get("last_update_time")) >= timedelta(seconds=10):
-        print('DEBUG: last_update_time >= timedelta(seconds=10)', flush=True)
         newTime= (datetime.fromisoformat(BoatData["last_update_time"])+timedelta(seconds=10))
         if datetime.now(timezone.utc) - datetime.fromisoformat(BoatData.get("last_update_time")) <= timedelta(minutes=15):
             BoatData, AisData=SimulateMovement(newTime.isoformat(), BoatData, AisData)
         else:
             BoatData["tack"]="stopped"
             BoatData["last_update_time"]=datetime.now(timezone.utc).isoformat()
-        print('DEBUG: CheckCollision', flush=True)
         collision=CheckCollision(BoatData, AisData)
         if len(collision)>0:
             print(f"DEBUG: Collision detected with boat {collision}", flush=True)
@@ -919,7 +892,6 @@ def UpdateBoat(BoatData,waypoints):
             BoatData["longitude"]=waypoints["longitude"][0]
             BoatData["tack"]="stopped"
             BoatData["last_waypoint"]=0
-        print('DEBUG: CheckAground', flush=True)
         if CheckAground(BoatData["latitude"],BoatData["longitude"]):
             print("DEBUG: Aground detected", flush=True)  
             BoatData["information"]="The boat ran aground"
@@ -927,7 +899,6 @@ def UpdateBoat(BoatData,waypoints):
             BoatData["longitude"]=waypoints["longitude"][0]
             BoatData["tack"]="stopped"
             BoatData["last_waypoint"]=0        
-        print('DEBUG: CheckWaypoint', flush=True)
         waypoint=CheckWaypoint(BoatData["latitude"],BoatData["longitude"],waypoints)
         if (waypoint==0) and (int(BoatData["last_waypoint"])==0):
             BoatData["last_waypoint"]=1
@@ -951,11 +922,9 @@ def UpdateBoat(BoatData,waypoints):
             BoatData["longitude"]=waypoints["longitude"][0]
             BoatData["tack"]="stopped"
             BoatData["last_waypoint"]=0   
-    print('DEBUG: ValidKey', flush=True)
     if ValidKey(BoatData["boat_key"]):
         SaveBoat(BoatData)
         print(f"DEBUG: BoatData {BoatData["boat_key"]} saved", flush=True)
-    print('DEBUG: UpdateBoat done', flush=True)
     return BoatData, AisData
 
 
@@ -963,7 +932,6 @@ def MainLoop():
     print("DEBUG: MainLoop start", flush=True)
     if "waypoints" not in locals():
         waypoints=GetWaypoint()
-        print("DEBUG: waypoints loaded", flush=True)
     BoatData=GetLastBoat()
     delay=datetime.now(timezone.utc) - datetime.fromisoformat(BoatData.get("last_update_time"))
     i=0

@@ -49,5 +49,5 @@ save and exit
 
 check execution:
 crontab -l
-tail -f ~/sailing_sim/cron.log
+tail -f ~/CoperniSail/cron.log
 grep CRON /var/log/syslog

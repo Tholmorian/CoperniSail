@@ -116,8 +116,6 @@ def MakeBoat(key: str, waypoints: dict) -> dict:
 
     return boat_data
 
-
-
 def GetWaypoint() -> dict:
     """
     Reads 'waypoints.json' and returns a dictionary of lists:
@@ -259,23 +257,27 @@ def GetCurrent(latitude,longitude):
     st.warning(f"Could not load current: {e}")
   return current_speed, current_direction
 
-def GetWind(latitude,longitude):
-  # Fetch Live Predicted Wind via Open-Meteo API (No API key required)
-  w_speed_ms = 0.0
-  wind_dir = 180.0
+def GetWind(latitude, longitude):
+  # Fetch Live Wind via WeatherAPI.com (API key required)
+  w_speed_ms = None
+  wind_dir = None
   try:
+    api_key = st.secrets["WeatherApi"]["key"]
     weather_url = (
-        f"https://api.open-meteo.com/v1/forecast?latitude={latitude}&longitude={longitude}"
-        "&current=wind_speed_10m,wind_direction_10m&wind_speed_unit=ms"
+        f"https://api.weatherapi.com/v1/current.json?key={api_key}"
+        f"&q={latitude},{longitude}"
     )
     resp = requests.get(weather_url, timeout=10)
     resp.raise_for_status()
     current_weather = resp.json().get("current", {})
-    w_speed_ms = current_weather.get("wind_speed_10m", 0.0)
-    wind_dir = current_weather.get("wind_direction_10m", 180.0)
+
+    wind_kph = current_weather.get("wind_kph")
+    w_speed_ms = float(wind_kph) / 3.6 if wind_kph is not None else 0.0
+    wind_dir = float(current_weather.get("wind_degree", 180.0))
   except Exception as e:
     st.warning(f"Could not load wind: {e}")
-  return w_speed_ms,  wind_dir
+    print(f"DEBUG: Could not load wind: {e}", flush=True)
+  return w_speed_ms, wind_dir
 
 def GetAisData(latitude,longitude):
   # Fetch AIS Vessels
@@ -321,7 +323,6 @@ def CheckAground(latitude, longitude):
   print('DEBUG: CheckAground started', flush=True)
   # roaring-landmask expects longitude first, then latitude.
   Landmask=GetLandmask()
-  print(f'DEBUG: Landmask {Landmask}', flush=True)
   return Landmask.contains(float(longitude), float(latitude))
 
 def DrawBoatTriangle(latitude, longitude, length, heading):
@@ -485,10 +486,6 @@ def CheckCollision(boat_data, AIS_data):
     return closest_boat
   print('DEBUG: CheckCollision done', flush=True)
   return []
-
-
-
-
 
 def SimulateMovement(time, boat_data, AIS_data):
     """
@@ -970,7 +967,7 @@ def MainLoop():
     BoatData=GetLastBoat()
     delay=datetime.now(timezone.utc) - datetime.fromisoformat(BoatData.get("last_update_time"))
     i=0
-    while  (delay>= timedelta(minutes=5))&(i<3):
+    while  (delay>= timedelta(minutes=5))&(i<9999):
         BoatData, AisData=UpdateBoat(BoatData,waypoints)
         i=i+1
         BoatData=GetLastBoat()

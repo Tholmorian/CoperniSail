@@ -317,6 +317,7 @@ def GetLandmask():
   return RoaringLandmask.new()
 
 def CheckAground(latitude, longitude):
+  print('DEBUG: CheckAground started', flush=True)
   # roaring-landmask expects longitude first, then latitude.
   return GetLandmask().contains(float(longitude), float(latitude))
 
@@ -374,12 +375,14 @@ def DrawBoatTriangle(latitude, longitude, length, heading):
 
 
 def CheckCollision(boat_data, AIS_data):
+  print('DEBUG: CheckCollision started', flush=True)
   """Verifies collision between the current boat and the closest boat in AIS_data.
 
   AIS_data is a dictionary of lists (e.g., 'latitude', 'longitude', 'Length',
   'Heading', 'Name', etc.).
   """
   if not AIS_data or not isinstance(AIS_data, dict):
+    print('DEBUG: CheckCollision AIS_data missing', flush=True)
     return []
 
   # Helper function to find and retrieve list data across potential key naming variations
@@ -394,6 +397,7 @@ def CheckCollision(boat_data, AIS_data):
   lon_list = get_list(AIS_data, ["longitude", "lon", "Longitude"])
 
   if not lat_list or not lon_list or len(lat_list) == 0:
+    print('DEBUG: CheckCollision AIS_data length null', flush=True)
     return []
 
   # Extract current boat info
@@ -423,6 +427,7 @@ def CheckCollision(boat_data, AIS_data):
       closest_index = i
 
   if closest_index == -1:
+    print('DEBUG: CheckCollision closest_index == -1', flush=True)
     return []
 
   # Construct a single dictionary representing the closest boat
@@ -473,7 +478,9 @@ def CheckCollision(boat_data, AIS_data):
     return True
 
   if triangles_intersect(my_pts, ais_pts):
+    print('DEBUG: CheckCollision triangles_intersect', flush=True)
     return closest_boat
+  print('DEBUG: CheckCollision done', flush=True)
   return []
 
 
@@ -912,6 +919,7 @@ def UpdateBoat(BoatData,waypoints):
             BoatData["longitude"]=waypoints["longitude"][0]
             BoatData["tack"]="stopped"
             BoatData["last_waypoint"]=0
+        print('DEBUG: CheckAground', flush=True)
         if CheckAground(BoatData["latitude"],BoatData["longitude"]):
             print("DEBUG: Aground detected", flush=True)  
             BoatData["information"]="The boat ran aground"

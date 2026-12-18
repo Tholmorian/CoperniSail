@@ -39,3 +39,15 @@ pip install -r requirements.txt
 
 ## Run script
 python3 BackEnd.py
+
+## Program script every 5min 
+whoami
+crontab -e
+*/5 * * * * /home/gosseye_thierry/CoperniSail/venv/bin/python /home/gosseye_thierry/CoperniSail/BackEnd.py >> /home/gosseye_thierry/CoperniSail/cron.log 2>&1
+
+save and exit
+
+check execution:
+crontab -l
+tail -f ~/sailing_sim/cron.log
+grep CRON /var/log/syslog

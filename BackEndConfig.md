@@ -6,6 +6,10 @@ sudo apt update && sudo apt install -y python3-venv python3-pip
 ## Install Git
 sudo apt update && sudo apt install -y git
 
+## Add swap memory for roaring_landmask
+sudo fallocate -l 2G /swapfile && sudo chmod 600 /swapfile && sudo mkswap /swapfile && sudo swapon /swapfile
+free -h
+
 ## Create Git folder
 git clone https://github.com/Tholmorian/CoperniSail.git
 

@@ -859,19 +859,25 @@ def CheckWaypoint(latitude, longitude, waypoints):
     return 0
 
 def UpdateBoat(BoatData,waypoints):
+    print("DEBUG: UpdateBoat start", flush=True)
     if "AisData" in locals():
         if datetime.now(timezone.utc) - datetime.fromisoformat(AisData.get("request_time")) > timedelta(minutes=5):
+            print("DEBUG: GetAisData", flush=True)
             AisData= GetAisData(BoatData["latitude"],BoatData["longitude"])
         if CalcDistance(BoatData["latitude"],BoatData["longitude"],AisData.get("request_latitude",0),AisData.get("request_longitude",0))>1:
+            print("DEBUG: GetAisData", flush=True)
             AisData= GetAisData(BoatData["latitude"],BoatData["longitude"])
     else:
+        print("DEBUG: GetAisData", flush=True)
         AisData=GetAisData(BoatData["latitude"],BoatData["longitude"])
     if datetime.now(timezone.utc) - datetime.fromisoformat(BoatData.get("meteo_update_time")) < timedelta(minutes=10):
         print("", flush=True)
     else:
+        print("DEBUG: GetWind", flush=True)
         wind_speed,wind_direction=GetWind(BoatData["latitude"],BoatData["longitude"])
         BoatData["wind_speed"]=wind_speed
         BoatData["wind_direction"]=wind_direction
+        print("DEBUG: GetCurrent", flush=True)
         current_speed,current_direction=GetCurrent(BoatData["latitude"],BoatData["longitude"])
         BoatData["current_speed"]=current_speed
         BoatData["current_direction"]=current_direction
@@ -931,13 +937,16 @@ def UpdateBoat(BoatData,waypoints):
 def MainLoop():
     print("DEBUG: MainLoop start", flush=True)
     if "waypoints" not in locals():
+        print("DEBUG: waypoints request", flush=True)
         waypoints=GetWaypoint()
+    print("DEBUG: Last boat request", flush=True)
     BoatData=GetLastBoat()
     delay=datetime.now(timezone.utc) - datetime.fromisoformat(BoatData.get("last_update_time"))
     i=0
-    while  (delay>= timedelta(minutes=5))&(i<9999):
+    while  (delay>= timedelta(minutes=6))&(i<9999):
         BoatData, AisData=UpdateBoat(BoatData,waypoints)
         i=i+1
+        print("DEBUG: Last boat request", flush=True)
         BoatData=GetLastBoat()
         delay=datetime.now(timezone.utc) - datetime.fromisoformat(BoatData.get("last_update_time"))
     return

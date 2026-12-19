@@ -861,7 +861,7 @@ def CheckWaypoint(latitude, longitude, waypoints):
 def UpdateBoat(BoatData,waypoints):
     print("DEBUG: UpdateBoat start", flush=True)
     if "AisData" in locals():
-        if datetime.now(timezone.utc) - datetime.fromisoformat(AisData.get("request_time")) > timedelta(minutes=5):
+        if datetime.now(timezone.utc) - datetime.fromisoformat(AisData.get("request_time")) > timedelta(minutes=10):
             print("DEBUG: GetAisData", flush=True)
             AisData= GetAisData(BoatData["latitude"],BoatData["longitude"])
         if CalcDistance(BoatData["latitude"],BoatData["longitude"],AisData.get("request_latitude",0),AisData.get("request_longitude",0))>1:
@@ -870,7 +870,7 @@ def UpdateBoat(BoatData,waypoints):
     else:
         print("DEBUG: GetAisData", flush=True)
         AisData=GetAisData(BoatData["latitude"],BoatData["longitude"])
-    if datetime.now(timezone.utc) - datetime.fromisoformat(BoatData.get("meteo_update_time")) < timedelta(minutes=10):
+    if datetime.now(timezone.utc) - datetime.fromisoformat(BoatData.get("meteo_update_time")) < timedelta(minutes=15):
         print("", flush=True)
     else:
         print("DEBUG: GetWind", flush=True)

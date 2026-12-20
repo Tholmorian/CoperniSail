@@ -338,7 +338,7 @@ def GetAisData(latitude,longitude):
   ais_url = f"https://ais.openwaters.io/v1/vessels?bbox={min_lat},{min_lon},{max_lat},{max_lon}"
   geo_data = None
   try:
-    resp = requests.get(ais_url)
+    resp = requests.get(ais_url, timeout=15)
     resp.raise_for_status()
     geo_data = resp.json()
   except Exception as e:

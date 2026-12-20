@@ -147,6 +147,7 @@ def GetWaypoint() -> dict:
     return waypoints_dict
 
 def GetFirestoreClient():
+    global FirestoreClient
     if 'FirestoreClient' not in globals():
       """Initializes and returns the Firestore client using Streamlit secrets."""
       if not firebase_admin._apps:
@@ -224,6 +225,7 @@ def GetCurrent(latitude,longitude):
       )
     except Exception as e:
       st.error(f"Copernicus login failed: {e}")
+  ds_curr = None
   try:
     now = datetime.now(timezone.utc)
     current_time_str = now.strftime("%Y-%m-%d %H:%M:%S")
@@ -248,6 +250,12 @@ def GetCurrent(latitude,longitude):
   except Exception as e:
     current_speed, current_direction = 0,0
     st.warning(f"Could not load current: {e}")
+  finally:
+        if ds_curr is not None:
+            try:
+                ds_curr.close()
+            except Exception:
+                pass
   return current_speed, current_direction
 
 def GetWind(latitude, longitude):
@@ -283,7 +291,7 @@ def GetAisData(latitude,longitude):
   ais_url = f"https://ais.openwaters.io/v1/vessels?bbox={min_lat},{min_lon},{max_lat},{max_lon}"
   geo_data = None
   try:
-    resp = requests.get(ais_url)
+    resp = requests.get(ais_url, timeout=15)
     resp.raise_for_status()
     geo_data = resp.json()
   except Exception:
@@ -306,6 +314,7 @@ def GetAisData(latitude,longitude):
   return AisData
 
 def GetLandmask():
+  global LandMask
   if "LandMask" in globals():
     return LandMask
   return RoaringLandmask.new()
@@ -951,7 +960,9 @@ def MainLoop():
         delay=datetime.now(timezone.utc) - datetime.fromisoformat(BoatData.get("last_update_time"))
     return
 
+start_time = datetime.now()
 LandMask=RoaringLandmask.new()
 FirestoreClient=GetFirestoreClient()
 MainLoop()
-print("DEBUG: Script done", flush=True)
+work_time = (datetime.now() - start_time).total_seconds()
+print("DEBUG: Script done in {work_time}", flush=True)

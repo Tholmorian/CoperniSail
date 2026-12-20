@@ -954,3 +954,4 @@ def MainLoop():
 LandMask=RoaringLandmask.new()
 FirestoreClient=GetFirestoreClient()
 MainLoop()
+print("DEBUG: Script done", flush=True)

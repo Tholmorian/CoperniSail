@@ -1686,6 +1686,8 @@ def MainLoop():
             st.session_state.heading_target=float(BoatData["heading_target"])
             st.session_state.tack=BoatData["tack"]         
             st.session_state.information=BoatData["information"]
+            st.session_state.heading=float(BoatData["heading"])
+            st.session_state.speed=float(BoatData["speed"])
     else:
         BoatData["information"]="Boat key not valid"
         print(f'DEBUG: BoatData["boat_key"] {BoatData["boat_key"]} NOT valid', flush=True)

@@ -1681,12 +1681,13 @@ def MainLoop():
                 BoatData = MakeBoat(st.session_state.boat_key,waypoints)
                 print(f"DEBUG: New boat {BoatData["boat_key"]} created", flush=True)
             BoatData["last_connection"]=datetime.now(timezone.utc).isoformat()
+            DrawInterface(BoatData, None,waypoints)
             st.session_state.boat_name=BoatData["boat_name"]
             st.session_state.skipper_name=BoatData["skipper_name"]
             st.session_state.heading_target=float(BoatData["heading_target"])
             st.session_state.tack=BoatData["tack"]         
             st.session_state.information=BoatData["information"]  
-            DrawInterface(BoatData, None,waypoints)
+            
     else:
         BoatData["information"]="Boat key not valid"
         print(f'DEBUG: BoatData["boat_key"] {BoatData["boat_key"]} NOT valid', flush=True)

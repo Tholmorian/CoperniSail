@@ -1685,7 +1685,8 @@ def MainLoop():
             st.session_state.skipper_name=BoatData["skipper_name"]
             st.session_state.heading_target=float(BoatData["heading_target"])
             st.session_state.tack=BoatData["tack"]         
-            st.session_state.information=BoatData["information"]   
+            st.session_state.information=BoatData["information"]  
+            DrawInterface(BoatData, None,waypoints)
     else:
         BoatData["information"]="Boat key not valid"
         print(f'DEBUG: BoatData["boat_key"] {BoatData["boat_key"]} NOT valid', flush=True)

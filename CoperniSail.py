@@ -1675,8 +1675,8 @@ def MainLoop():
         st.session_state.BoatData = MakeBoat("0", waypoints)
         print("DEBUG: boat 0 made", flush=True)
     BoatData = st.session_state.BoatData.copy()  
-    if "boat_key" in st.session_state:
-        BoatData = GetUserInput(BoatData) 
+    #if "boat_key" in st.session_state:
+    BoatData = GetUserInput(BoatData) 
     if ValidKey(BoatData["boat_key"]):
         if BoatData["boat_key"]!=st.session_state.BoatData["boat_key"]:
             print('DEBUG: key changed', flush=True)

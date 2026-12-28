@@ -1265,12 +1265,10 @@ def DrawInterface(boat_data, AIS_data,waypoints):
             boat_length,
             heading
         )
-
         coordinates = list(zip(
             triangle["latitude"],
             triangle["longitude"]
         ))
-
         folium.Polygon(
             locations=coordinates,
             color="red",
@@ -1393,6 +1391,25 @@ def DrawInterface(boat_data, AIS_data,waypoints):
             color="cyan",
             fill=True,
             fill_color="cyan"
+        ).add_to(m)
+        triangle = DrawBoatTriangle(
+            wind_end[0],
+            wind_end[1],
+            arrow_length/20,
+            wind_direction
+        )
+        coordinates = list(zip(
+            triangle["latitude"],
+            triangle["longitude"]
+        ))
+        folium.Polygon(
+            locations=coordinates,
+            color="cyan",
+            weight=2,
+            fill=True,
+            fill_color="cyan",
+            fill_opacity=1,
+            tooltip=f"Wind: {wind_direction:.0f}°"
         ).add_to(m)
 
         # BOAT HEADING ARROW

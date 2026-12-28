@@ -1383,20 +1383,20 @@ def DrawInterface(boat_data, AIS_data,waypoints):
         ).add_to(m)
 
         # Arrowhead at the boat
-        folium.RegularPolygonMarker(
-            location=wind_end,
-            number_of_sides=3,
-            radius=4,
-            rotation=wind_direction + 180+30,
-            color="cyan",
-            fill=True,
-            fill_color="cyan"
-        ).add_to(m)
+        #folium.RegularPolygonMarker(
+        #    location=wind_end,
+        #    number_of_sides=3,
+        #    radius=4,
+        #    rotation=wind_direction + 180+30,
+        #    color="cyan",
+        #    fill=True,
+        #    fill_color="cyan"
+        #).add_to(m)
         triangle = DrawBoatTriangle(
             wind_end[0],
             wind_end[1],
             arrow_length/20,
-            wind_direction
+            wind_direction+180
         )
         coordinates = list(zip(
             triangle["latitude"],

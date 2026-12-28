@@ -1383,19 +1383,10 @@ def DrawInterface(boat_data, AIS_data,waypoints):
         ).add_to(m)
 
         # Arrowhead at the boat
-        #folium.RegularPolygonMarker(
-        #    location=wind_end,
-        #    number_of_sides=3,
-        #    radius=4,
-        #    rotation=wind_direction + 180+30,
-        #    color="cyan",
-        #    fill=True,
-        #    fill_color="cyan"
-        #).add_to(m)
         triangle = DrawBoatTriangle(
             wind_end[0],
             wind_end[1],
-            arrow_length/20,
+            arrow_length/10,
             wind_direction+180
         )
         coordinates = list(zip(
@@ -1440,15 +1431,26 @@ def DrawInterface(boat_data, AIS_data,waypoints):
         ).add_to(m)
 
         # Arrowhead at the end
-        folium.RegularPolygonMarker(
-            location=heading_end,
-            number_of_sides=3,
-            radius=4,
-            rotation=heading+30,
+        triangle = DrawBoatTriangle(
+            heading_end[0],
+            heading_end[1],
+            arrow_length/10,
+            heading
+        )
+        coordinates = list(zip(
+            triangle["latitude"],
+            triangle["longitude"]
+        ))
+        folium.Polygon(
+            locations=coordinates,
             color="red",
+            weight=2,
             fill=True,
-            fill_color="red"
+            fill_color="red",
+            fill_opacity=1,
+            tooltip=f"Heading: {heading:.0f}°"
         ).add_to(m)
+        
         # -----------------------------------------------------
         # HALL OF FAME
         # -----------------------------------------------------

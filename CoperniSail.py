@@ -1386,7 +1386,7 @@ def DrawInterface(boat_data, AIS_data,waypoints):
         triangle = DrawBoatTriangle(
             wind_end[0],
             wind_end[1],
-            arrow_length/10,
+            arrow_length/6,
             wind_direction+180
         )
         coordinates = list(zip(
@@ -1434,7 +1434,7 @@ def DrawInterface(boat_data, AIS_data,waypoints):
         triangle = DrawBoatTriangle(
             heading_end[0],
             heading_end[1],
-            arrow_length/10,
+            arrow_length/6,
             heading
         )
         coordinates = list(zip(
@@ -1450,7 +1450,7 @@ def DrawInterface(boat_data, AIS_data,waypoints):
             fill_opacity=1,
             tooltip=f"Heading: {heading:.0f}°"
         ).add_to(m)
-        
+
         # -----------------------------------------------------
         # HALL OF FAME
         # -----------------------------------------------------

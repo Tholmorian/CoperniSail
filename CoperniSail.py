@@ -1388,8 +1388,8 @@ def DrawInterface(boat_data, AIS_data,waypoints):
         folium.RegularPolygonMarker(
             location=wind_end,
             number_of_sides=3,
-            radius=7,
-            rotation=wind_direction + 180+60,
+            radius=3,
+            rotation=wind_direction + 180+30,
             color="cyan",
             fill=True,
             fill_color="cyan"
@@ -1404,10 +1404,16 @@ def DrawInterface(boat_data, AIS_data,waypoints):
             heading,
             arrow_length
         )
+            heading_start = DestinationPoint(
+            latitude,
+            longitude,
+            heading,
+            arrow_length/2
+        )
 
         folium.PolyLine(
             locations=[
-                [latitude, longitude],
+                heading_start,
                 heading_end
             ],
             color="red",
@@ -1420,7 +1426,7 @@ def DrawInterface(boat_data, AIS_data,waypoints):
         folium.RegularPolygonMarker(
             location=heading_end,
             number_of_sides=3,
-            radius=7,
+            radius=3,
             rotation=heading,
             color="red",
             fill=True,

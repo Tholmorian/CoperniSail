@@ -1366,11 +1366,17 @@ def DrawInterface(boat_data, AIS_data,waypoints):
             wind_direction,
             arrow_length
         )
+        wind_end = DestinationPoint(
+            latitude,
+            longitude,
+            wind_direction,
+            arrow_length/2
+        )
 
         folium.PolyLine(
             locations=[
                 wind_start,
-                [latitude, longitude]
+                wind_end
             ],
             color="cyan",
             weight=3,

@@ -1348,6 +1348,79 @@ def DrawInterface(boat_data, AIS_data,waypoints):
                     tooltip=folium.Tooltip(tooltip)
                 ).add_to(m)
         # -----------------------------------------------------
+        # WIND DIRECTION AND BOAT HEADING ARROWS
+        # -----------------------------------------------------
+
+        wind_direction = float(boat_data.get("wind_direction", 0)) % 360
+        heading = float(boat_data.get("heading", 0)) % 360
+
+        arrow_length = 600  # metres
+
+        # WIND ARROW
+        # Meteorological direction: wind comes FROM this direction.
+        # Reverse bearing to point towards the boat.
+
+        wind_start = DestinationPoint(
+            latitude,
+            longitude,
+            wind_direction,
+            arrow_length
+        )
+
+        folium.PolyLine(
+            locations=[
+                wind_start,
+                [latitude, longitude]
+            ],
+            color="cyan",
+            weight=3,
+            opacity=0.9,
+            tooltip=f"Wind: {wind_direction:.0f}°"
+        ).add_to(m)
+
+        # Arrowhead at the boat
+        folium.RegularPolygonMarker(
+            location=[latitude, longitude],
+            number_of_sides=3,
+            radius=7,
+            rotation=wind_direction + 180,
+            color="cyan",
+            fill=True,
+            fill_color="cyan"
+        ).add_to(m)
+
+        # BOAT HEADING ARROW
+        # Starts at the boat and points in its heading direction
+
+        heading_end = DestinationPoint(
+            latitude,
+            longitude,
+            heading,
+            arrow_length
+        )
+
+        folium.PolyLine(
+            locations=[
+                [latitude, longitude],
+                heading_end
+            ],
+            color="red",
+            weight=3,
+            opacity=0.9,
+            tooltip=f"Heading: {heading:.0f}°"
+        ).add_to(m)
+
+        # Arrowhead at the end
+        folium.RegularPolygonMarker(
+            location=heading_end,
+            number_of_sides=3,
+            radius=7,
+            rotation=heading,
+            color="red",
+            fill=True,
+            fill_color="red"
+        ).add_to(m)
+        # -----------------------------------------------------
         # HALL OF FAME
         # -----------------------------------------------------
         if boat_data["information"].startswith("You finished"):

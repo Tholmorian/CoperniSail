@@ -1404,7 +1404,7 @@ def DrawInterface(boat_data, AIS_data,waypoints):
             heading,
             arrow_length
         )
-            heading_start = DestinationPoint(
+        heading_start = DestinationPoint(
             latitude,
             longitude,
             heading,

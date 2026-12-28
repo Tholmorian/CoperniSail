@@ -1382,7 +1382,7 @@ def DrawInterface(boat_data, AIS_data,waypoints):
             st.text_input(
                 "Boat Key",
                 value=boat_data.get("boat_key", ""),
-                type="password",
+                type="default",
                 key="boat_key",
                 label_visibility="visible"
             )

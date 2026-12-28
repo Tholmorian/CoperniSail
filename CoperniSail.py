@@ -1354,7 +1354,7 @@ def DrawInterface(boat_data, AIS_data,waypoints):
         wind_direction = float(boat_data.get("wind_direction", 0)) % 360
         heading = float(boat_data.get("heading", 0)) % 360
 
-        arrow_length = 600  # metres
+        arrow_length = 1000  # metres
 
         # WIND ARROW
         # Meteorological direction: wind comes FROM this direction.
@@ -1388,7 +1388,7 @@ def DrawInterface(boat_data, AIS_data,waypoints):
         folium.RegularPolygonMarker(
             location=wind_end,
             number_of_sides=3,
-            radius=3,
+            radius=4,
             rotation=wind_direction + 180+30,
             color="cyan",
             fill=True,
@@ -1426,8 +1426,8 @@ def DrawInterface(boat_data, AIS_data,waypoints):
         folium.RegularPolygonMarker(
             location=heading_end,
             number_of_sides=3,
-            radius=3,
-            rotation=heading,
+            radius=4,
+            rotation=heading+30,
             color="red",
             fill=True,
             fill_color="red"

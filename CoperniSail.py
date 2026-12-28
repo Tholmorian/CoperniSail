@@ -1663,6 +1663,10 @@ print("DEBUG: App started", flush=True)
 @st.fragment(run_every="60s")
 def MainLoop():
     print("DEBUG: MainLoop start", flush=True)
+    print("SESSION STATE AT START:")
+    for key in ["boat_key", "boat_name", "heading_target",
+                "tack", "heading", "speed"]:
+        print(key, "=", st.session_state.get(key, "MISSING"))
     if "waypoints" not in st.session_state:
         st.session_state.waypoints=GetWaypoint()
         print("DEBUG: waypoints loaded", flush=True)
@@ -1696,6 +1700,11 @@ def MainLoop():
     st.session_state.tack=BoatData["tack"]
     st.session_state.heading=BoatData["heading"]
     st.session_state.speed=BoatData["speed"]
+    print("BOAT DATA BEFORE DRAW:")
+    for key in ["boat_key", "boat_name", "heading_target",
+                "tack", "heading", "speed",
+                "latitude", "longitude"]:
+        print(key, "=", BoatData.get(key, "MISSING"))
     DrawInterface(BoatData, AisData, waypoints)
     BoatData=GetLastBoat()
     delay=datetime.now(timezone.utc) - datetime.fromisoformat(BoatData.get("last_update_time"))

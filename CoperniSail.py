@@ -1386,10 +1386,10 @@ def DrawInterface(boat_data, AIS_data,waypoints):
 
         # Arrowhead at the boat
         folium.RegularPolygonMarker(
-            location=[latitude, longitude],
+            location=wind_end,
             number_of_sides=3,
             radius=7,
-            rotation=wind_direction + 180,
+            rotation=wind_direction + 180+60,
             color="cyan",
             fill=True,
             fill_color="cyan"
